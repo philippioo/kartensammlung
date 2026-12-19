@@ -369,13 +369,18 @@ async function onepiece(d){if(!opData){const day=new Date().toISOString().slice(
  return opData.cards.filter(c=>c.n===no).flatMap(c=>c.v.filter(v=>v.m!=null||v.l!=null).map(v=>({src:'op',id:c.id,v:v.t,label:c.name,sub:`${c.g} · ${c.r||''} · ${v.t}`,img:`https://tcgplayer-cdn.tcgplayer.com/product/${c.id}_200w.jpg`,
   wert:r2((v.m??v.l)*fx),min:r2((v.l??v.m)*fx),max:r2(Math.max(v.m??0,v.d??0)*fx),q:`TCGplayer-Marktpreis, umgerechnet${stand(opData.updated)}`})));}
 async function marketOpts(d){try{if(d.kategorie==='Pokémon')return await pokemon(d);if(d.kategorie==='One Piece')return await onepiece(d);}catch{}return [];}
-function bestOpt(d,opts){if(!opts.length)return -1;const v=(d.variante+' '+d.name).toLowerCase();
- const kw=[['manga','manga'],['alt','alternate'],['parallel','parallel'],['sp','sp '],['holo','holo'],['reverse','holo'],['special illustration','special illustration'],['illustration','illustration']];
- let best=0,bs=-1;opts.forEach((o,i)=>{const t=(o.label+' '+o.sub).toLowerCase();let sc=0;for(const [a,b] of kw)if(v.includes(a)&&t.includes(b))sc+=2;
-  if(!/manga|alt|parallel|sp\b|special/.test(v)&&/manga|alternate|parallel|\(sp\)/.test(t))sc-=1;if(sc>bs){bs=sc;best=i}});return best;}
+function scoreOpt(d,o){const v=(d.variante+' '+d.name+' '+(d.set||'')).toLowerCase(),t=(o.label+' '+o.sub).toLowerCase();let sc=0;
+ const kw=[['manga','manga'],['alt','alternate'],['parallel','parallel'],[' sp','(sp)'],['gold','gold'],['wanted','wanted'],['reverse','holo/reverse'],['special illustration','special illustration'],['illustration rare','illustration'],['full art','full art'],['promo','promo']];
+ for(const [a,b] of kw){const inV=v.includes(a),inT=t.includes(b);if(inV&&inT)sc+=3;else if(!inV&&inT)sc-=2;}
+ const extras=(o.label.match(/\(([^)]*)\)/g)||[]).filter(x=>!/^\((\d+|[A-Z]{1,4}\d{0,2}-\d{3})\)$/i.test(x)).length;if(!/manga|alt|parallel|sp|gold|wanted|reprint|promo/.test(v))sc-=extras;
+ if(d.set&&o.sub.toLowerCase().includes(String(d.set).toLowerCase().slice(0,12)))sc+=2;
+ if(o.exact)sc+=2;return sc;}
+function bestOpt(d,opts){if(!opts.length)return -1;let best=0,bs=-1e9;
+ opts.forEach((o,i)=>{const sc=scoreOpt(d,o);if(sc>bs||(sc===bs&&(o.wert??1e9)<(opts[best].wert??1e9))){bs=sc;best=i}});return best;}
+const sureOpt=(d,opts,i)=>{if(i<0)return false;const s0=scoreOpt(d,opts[i]);return opts.filter(o=>scoreOpt(d,o)===s0).length===1&&(opts[i].exact||d.kategorie==='One Piece');};
 function applyOpt(d,o){d.wert=o.wert;d.wertMin=o.min;d.wertMax=o.max;d.sicherheit='hoch';d.preisQuelle=o.q+(d.slab?' – Preis für ungegradete Karte, mit Slab meist höher':'');d.markt={src:o.src,id:o.id,lang:o.lang||'',v:o.v};return d;}
 function renderMk(el,opts,sel,onPick){if(!opts.length){el.innerHTML='';return;}
- el.innerHTML='<h3>Welche Version ist es?</h3><p>Echte Marktpreise – tippe die passende Karte an.</p>'+opts.map((o,i)=>`<button type="button" class="opt" data-i="${i}" aria-pressed="${i===sel}">${o.img&&/^https:\/\//.test(o.img)?`<img src="${esc(o.img)}" alt="" loading="lazy">`:'<i></i>'}<div><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></div><em>${esc(eur(o.wert))}</em></button>`).join('');
+ el.innerHTML=`<h3>Welche Version ist es?</h3><p>${sel<0?'Nicht eindeutig – bitte die richtige Karte antippen, sonst wird kein Preis übernommen.':'Echte Marktpreise – vorausgewählt ist die wahrscheinlichste, bei Bedarf antippen.'}</p>`+opts.map((o,i)=>`<button type="button" class="opt" data-i="${i}" aria-pressed="${i===sel}">${o.img&&/^https:\/\//.test(o.img)?`<img src="${esc(o.img)}" alt="" loading="lazy">`:'<i></i>'}<div><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></div><em>${esc(eur(o.wert))}</em></button>`).join('');
  el.onclick=e=>{const b=e.target.closest('.opt');if(!b)return;const i=+b.dataset.i;el.querySelectorAll('.opt').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.i===i)));onPick(opts[i]);};}
 async function refreshKnown(c){const m=c.markt;if(!m)return null;
  if(m.src==='tcgdex'){const card=await jget(`https://api.tcgdex.net/v2/${m.lang||'en'}/cards/${encodeURIComponent(m.id)}`);return cmOpts(card,m.lang||'en').find(o=>o.v===m.v)||null;}
@@ -416,7 +421,8 @@ $('#goBtn').onclick=async()=>{if(!front)return;if(!key()){status('#scanStatus',e
   if(r&&r.istKarte===false){status('#scanStatus','Auf den Fotos wurde keine Sammelkarte erkannt. Bitte noch mal fotografieren.',true);return;}
   draft=clean(r);draft.markt=null;
   phase='Suche Marktpreise';tick();const opts=await marketOpts(draft);let sel=bestOpt(draft,opts);
-  if(sel>=0)applyOpt(draft,opts[sel]);
+  if(sel>=0&&sureOpt(draft,opts,sel))applyOpt(draft,opts[sel]);
+  else if(sel>=0){sel=-1;draft.wert=draft.wertMin=draft.wertMax=null;draft.sicherheit='niedrig';draft.preisQuelle='Bitte unten die richtige Version antippen';}
   else if(draft.wert==null){phase='Schätze den Preis';tick();try{const p=parseJSON((await gemPrice(P_PRICE(draft),sig)).text);applyPrice(draft,p);draft.preisQuelle='KI-Schätzung, nicht geprüft';}catch(e){if(e?.name==='AbortError')throw e;}}
   else draft.preisQuelle='KI-Schätzung, nicht geprüft';
   renderForm($('#rForm'),draft);verdict($('#rGrade'),$('#rWert'),$('#rSpan'),draft);$('#result').hidden=false;
@@ -484,7 +490,7 @@ $('#dPrice').onclick=async()=>{if(!cur)return;const b=$('#dPrice');b.disabled=tr
  try{const known=await refreshKnown(d).catch(()=>null);
   if(known){applyOpt(d,known);cur.markt=d.markt;renderForm($('#dForm'),d);verdict($('#dGrade'),$('#dWert'),$('#dSpan'),d);status('#dStatus','Aktueller Marktpreis eingetragen. Mit „Änderungen speichern“ übernehmen.');return;}
   const opts=await marketOpts(d);
-  if(opts.length){const sel=bestOpt(d,opts);applyOpt(d,opts[sel]);cur.markt=d.markt;renderForm($('#dForm'),d);verdict($('#dGrade'),$('#dWert'),$('#dSpan'),d);
+  if(opts.length){let sel=bestOpt(d,opts);if(sureOpt(d,opts,sel)){applyOpt(d,opts[sel]);cur.markt=d.markt;}else sel=-1;renderForm($('#dForm'),d);verdict($('#dGrade'),$('#dWert'),$('#dSpan'),d);
    renderMk($('#dMk'),opts,sel,o=>{const x={...cur,...readForm($('#dForm'))};applyOpt(x,o);cur.markt=x.markt;renderForm($('#dForm'),x);verdict($('#dGrade'),$('#dWert'),$('#dSpan'),x);});
    status('#dStatus','Prüfe die Version unten und tippe dann „Änderungen speichern“.');return;}
   if(!key()){status('#dStatus','Kein Marktpreis gefunden. Für eine KI-Schätzung brauchst du den Schlüssel.',true);return;}
@@ -498,7 +504,7 @@ $('#allPrices').onclick=async()=>{const b=$('#allPrices');b.disabled=true;let ok
  for(const [i,c] of all.entries()){status('#allStatus',`Aktualisiere ${i+1} von ${all.length} …`);
   try{let o=await refreshKnown(c).catch(()=>null);
    if(!o&&['Pokémon','One Piece'].includes(c.kategorie)){const opts=await marketOpts(c);const no=normNo(c.nummer);const exact=opts.filter(x=>x.exact||c.kategorie==='One Piece');
-    if(opts.length===1||(opts.length&&exact.length))o=opts[bestOpt(c,opts)];}
+    const bi=bestOpt(c,opts);if(opts.length===1||sureOpt(c,opts,bi))o=opts[bi];}
    if(o){applyOpt(c,o);c.aktualisiert=Date.now();await dbPut(c);ok++}else skip++;}catch{skip++}}
  await reload();status('#allStatus',`${ok} Karten mit echtem Marktpreis aktualisiert, ${skip} ohne Marktdaten (Fußball, unbekannte Version …).`);b.disabled=false;};
 $('#dDel').onclick=async()=>{if(!cur)return;const b=$('#dDel');
