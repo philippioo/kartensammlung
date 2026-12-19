@@ -271,16 +271,22 @@ function imgUrl(c,side){const b=c[side];if(!(b instanceof Blob))return '';const 
 const key=()=>ls.get('ks_key')||'';
 const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
 function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch{}const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f){try{return JSON.parse(f[1])}catch{}}const a=t.indexOf('{'),z=t.lastIndexOf('}');if(a>=0&&z>a){try{return JSON.parse(t.slice(a,z+1))}catch{}}const e=new Error('json');e.kind='json';throw e;}
-async function gem(model,parts,{search=false,signal}={}){
+async function gem(model,parts,{search=false,signal,think=true,timeout=70000}={}){
  const body={contents:[{role:'user',parts}],generationConfig:{temperature:.2}};
  if(search)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
- const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key()},body:JSON.stringify(body),signal});
- const j=await r.json().catch(()=>({}));
- if(!r.ok){const e=new Error(j?.error?.message||('HTTP '+r.status));e.status=r.status;e.gstatus=j?.error?.status;throw e;}
+ if(think&&/^gemini-3/.test(model))body.generationConfig.thinkingConfig={thinkingLevel:'low'};
+ const tc=new AbortController(),tm=setTimeout(()=>tc.abort(),timeout);
+ const sig=signal&&AbortSignal.any?AbortSignal.any([signal,tc.signal]):tc.signal;
+ let r,j;
+ try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key()},body:JSON.stringify(body),signal:sig});j=await r.json().catch(()=>({}));}
+ catch(e){if(tc.signal.aborted&&!signal?.aborted){const t=new Error('Zeitüberschreitung bei '+model);t.kind='timeout';throw t;}throw e;}
+ finally{clearTimeout(tm);}
+ if(!r.ok){if(think&&r.status===400&&/think/i.test(j?.error?.message||''))return gem(model,parts,{search,signal,think:false,timeout});
+  const e=new Error(j?.error?.message||('HTTP '+r.status));e.status=r.status;e.gstatus=j?.error?.status;throw e;}
  const c=j.candidates?.[0];if(!c?.content){const e=new Error('leer');e.kind='empty';throw e;}
  const src=(c.groundingMetadata?.groundingChunks||[]).map(x=>x.web).filter(w=>w?.uri).slice(0,5).map(w=>({title:String(w.title||'Quelle'),uri:String(w.uri)}));
  return {text:(c.content.parts||[]).map(p=>p.text||'').join(''),src};}
-const modelGone=e=>e?.status===404||/no longer available|not found|is not supported for|deprecated|unknown model|not available/i.test(e?.message||'');
+const modelGone=e=>e?.kind==='timeout'||e?.status===503||e?.status===404||/no longer available|not found|is not supported for|deprecated|unknown model|not available/i.test(e?.message||'');
 async function gemAny(role,parts,opts={}){const saved=ls.get('ks_m_'+role);let list=[...new Set([saved,...MODELS[role]].filter(Boolean))];if(opts.search)list=list.slice(0,2);let last;
  for(const m of list){try{const r=await gem(m,parts,opts);ls.set('ks_m_'+role,m);return r}catch(e){last=e;if(e?.name==='AbortError'||!modelGone(e))throw e;}}throw last;}
 const gemVision=(parts,signal)=>gemAny('vision',parts,{signal});
@@ -293,6 +299,7 @@ function errText(e){
  if(!key())return 'Bitte zuerst in den Einstellungen (⚙︎) den kostenlosen Schlüssel eintragen.';
  if(e?.status===400&&/key/i.test(e.message)||e?.status===401||e?.status===403)return 'Der Schlüssel funktioniert nicht. Bitte in den Einstellungen prüfen.';
  if(e?.status===429)return 'Kostenloses Limit gerade erreicht. In ein paar Minuten (oder morgen) wieder versuchen.';
+ if(e?.kind==='timeout')return 'Google antwortet gerade sehr langsam. Bitte noch mal versuchen.';
  if(e?.status>=500)return 'Der KI-Dienst ist gerade überlastet. Bitte gleich noch mal versuchen.';
  if(e?.kind==='json'||e?.kind==='empty')return 'Die Antwort war unvollständig. Bitte noch mal versuchen.';
  if(e instanceof TypeError)return 'Keine Verbindung. Bitte Internet prüfen.';
@@ -344,18 +351,18 @@ $('#stopBtn').onclick=()=>ctl?.abort();
 
 $('#goBtn').onclick=async()=>{if(!front)return;if(!key()){status('#scanStatus',errText(),true);$('#needKey').hidden=false;return;}
  ctl=new AbortController();const sig=ctl.signal,go=$('#goBtn');go.disabled=true;$('#stopBtn').hidden=false;$('#result').hidden=true;
- status('#scanStatus','Erkenne die Karte und prüfe den Zustand … (ca. 10–30 Sekunden)');
+ const t0=Date.now();let phase='Erkenne die Karte und prüfe den Zustand';const tick=()=>{if($('#result').hidden&&!$('#stopBtn').hidden)status('#scanStatus',`${phase} … ${Math.round((Date.now()-t0)/1000)} s`)};tick();const iv=setInterval(tick,1000);
  try{const parts=[{text:P_SCAN}];for(const b of [front,back].filter(Boolean))parts.push({inline_data:{mime_type:'image/jpeg',data:await blob64(b)}});
   const r=parseJSON((await gemVision(parts,sig)).text);
   if(r&&r.istKarte===false){status('#scanStatus','Auf den Fotos wurde keine Sammelkarte erkannt. Bitte noch mal fotografieren.',true);return;}
   draft=clean(r);draft.quellen=[];
-  if(ls.get('ks_live')!=='0'){status('#scanStatus','Suche aktuelle Preise bei Cardmarket und eBay …');
+  if(ls.get('ks_live')!=='0'){phase='Suche aktuelle Preise';tick();
    try{const p=await gemPrice(P_PRICE(draft),true,sig);applyPrice(draft,parseJSON(p.text));draft.quellen=p.src;if(!p.live)draft.hinweise=(draft.hinweise?draft.hinweise+' ':'')+'(Ohne Live-Suche geschätzt.)';}
    catch(e){if(e?.name==='AbortError')throw e;draft.hinweise=(draft.hinweise?draft.hinweise+' ':'')+'(Live-Preissuche fehlgeschlagen, Wert ist eine Schätzung.)';}}
   renderForm($('#rForm'),draft);verdict($('#rGrade'),$('#rWert'),$('#rSpan'),draft);$('#rSrc').innerHTML=srcHtml(draft.quellen);$('#result').hidden=false;
   status('#scanStatus','Erkannt. Prüfe die Angaben und korrigiere, was nicht stimmt.');
  }catch(e){status('#scanStatus',errText(e),e?.name!=='AbortError');}
- finally{go.disabled=!front;$('#stopBtn').hidden=true;}};
+ finally{clearInterval(iv);go.disabled=!front;$('#stopBtn').hidden=true;}};
 $('#rForm').oninput=()=>verdict($('#rGrade'),$('#rWert'),$('#rSpan'),readForm($('#rForm')));
 $('#saveBtn').onclick=async()=>{const b=$('#saveBtn');b.disabled=true;
  try{const now=Date.now();await dbPut({...readForm($('#rForm')),quellen:draft?.quellen||[],id:'k'+now.toString(36)+Math.random().toString(36).slice(2,6),front,back:back||null,erstellt:now,aktualisiert:now});
