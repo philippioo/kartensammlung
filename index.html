@@ -85,6 +85,7 @@ textarea{min-height:70px;resize:vertical}
 .set{display:grid;gap:14px;max-width:620px;margin-top:14px}
 .set ol{margin:0;padding-left:1.2em;display:grid;gap:4px}
 .set a{color:var(--red2)}
+.set a.btn{color:#fff;text-decoration:none}
 .check{display:flex!important;grid-template-columns:none;align-items:center;gap:10px!important;font-size:15px!important;color:var(--ink)!important}
 .check input{width:24px;height:24px;min-height:0;flex:none}
 .hint{background:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px}
@@ -103,7 +104,7 @@ textarea{min-height:70px;resize:vertical}
     </div>
     <div class="topbtns">
       <button class="big" id="scanBtn" type="button">＋ Karte scannen</button>
-      <button class="gear" id="setBtn" type="button" aria-label="Einstellungen">⚙︎</button>
+      <button class="gear" id="setBtn" type="button">⚙︎ Einstellungen</button>
     </div>
   </div>
 </header>
@@ -116,7 +117,7 @@ textarea{min-height:70px;resize:vertical}
         <div class="hint">
           <b>Kostenloser KI-Schlüssel (einmalig, 2 Minuten)</b>
           <ol>
-            <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> öffnen und mit einem Google-Konto anmelden.</li>
+            <li>Auf den Knopf unten tippen und mit einem Google-Konto anmelden.<br><a class="btn danger" style="margin-top:8px" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Schlüssel bei Google holen ↗</a></li>
             <li>„API-Schlüssel erstellen“ tippen und den Schlüssel kopieren.</li>
             <li>Hier einfügen und speichern.</li>
           </ol>
@@ -152,6 +153,7 @@ textarea{min-height:70px;resize:vertical}
         <button id="cancelScan" type="button" class="ghost">Abbrechen</button>
       </div>
       <p class="status" id="scanStatus"></p>
+      <button id="needKey" type="button" class="danger" hidden>⚙︎ Jetzt Schlüssel eintragen</button>
       <div id="result" hidden>
         <div class="verdict"><div class="grade" id="rGrade">–</div><div class="worth"><b id="rWert">–</b><span id="rSpan"></span></div></div>
         <div class="src" id="rSrc"></div>
@@ -328,11 +330,12 @@ async function pick(w,file){if(!file)return;try{const b=await shrink(file);if(w=
  catch{status('#scanStatus','Dieses Foto konnte nicht geöffnet werden.',true)}}
 $('#fIn').onchange=e=>pick('f',e.target.files[0]);
 $('#bIn').onchange=e=>pick('b',e.target.files[0]);
-$('#scanBtn').onclick=()=>{resetScan();view('scan');if(!key())status('#scanStatus','Zuerst in den Einstellungen (⚙︎) den kostenlosen Schlüssel eintragen.',true);};
+$('#scanBtn').onclick=()=>{resetScan();view('scan');$('#needKey').hidden=!!key();if(!key())status('#scanStatus','Für die Erkennung brauchst du einmalig einen kostenlosen Schlüssel.',true);};
+$('#needKey').onclick=()=>$('#setBtn').click();
 $('#cancelScan').onclick=$('#dropBtn').onclick=()=>{resetScan();view('list')};
 $('#stopBtn').onclick=()=>ctl?.abort();
 
-$('#goBtn').onclick=async()=>{if(!front)return;if(!key()){status('#scanStatus',errText(),true);return;}
+$('#goBtn').onclick=async()=>{if(!front)return;if(!key()){status('#scanStatus',errText(),true);$('#needKey').hidden=false;return;}
  ctl=new AbortController();const sig=ctl.signal,go=$('#goBtn');go.disabled=true;$('#stopBtn').hidden=false;$('#result').hidden=true;
  status('#scanStatus','Erkenne die Karte und prüfe den Zustand … (ca. 10–30 Sekunden)');
  try{const parts=[{text:P_SCAN}];for(const b of [front,back].filter(Boolean))parts.push({inline_data:{mime_type:'image/jpeg',data:await blob64(b)}});
