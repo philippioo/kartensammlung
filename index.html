@@ -76,6 +76,8 @@ textarea{min-height:70px;resize:vertical}
 #filtBtn[data-on]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .filt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:12px 14px;margin-bottom:14px;align-items:end}
 .filt label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+#backFab{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;background:var(--ink);color:var(--bg);border-radius:999px;padding:12px 20px;min-height:48px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+main{padding-bottom:80px}
 .count{font-size:14px;color:var(--mute);margin:10px 0 0}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .chips button{flex:none;background:var(--card);color:var(--ink);border:1.5px solid var(--line);min-height:40px;padding:6px 14px;border-radius:999px}
@@ -123,6 +125,7 @@ textarea{min-height:70px;resize:vertical}
   </div>
 </header>
 
+<button id="backFab" type="button" hidden>← Zurück</button>
 <main>
   <section class="band" id="settings" hidden>
     <div class="wrap panel">
@@ -387,9 +390,13 @@ async function refreshKnown(c){const m=c.markt;if(!m)return null;
  if(m.src==='op'){const all=await onepiece(c);return all.find(o=>o.id===m.id&&o.v===m.v)||null;}return null;}
 
 /* ---------- Ansichten ---------- */
-function view(v){$('#settings').hidden=v!=='settings';$('#scan').hidden=v!=='scan';$('#detail').hidden=v!=='detail';$('#list').hidden=v==='detail'||v==='settings';scrollTo({top:v==='list'?0:$('#'+v).offsetTop-8,behavior:'smooth'});}
+function view(v,push=true){if(push&&v!=='list'){if(history.state?.v&&history.state.v!=='list')history.replaceState({v},'');else history.pushState({v},'');}$('#backFab').hidden=v==='list';$('#settings').hidden=v!=='settings';$('#scan').hidden=v!=='scan';$('#detail').hidden=v!=='detail';$('#list').hidden=v==='detail'||v==='settings';scrollTo({top:v==='list'?0:$('#'+v).offsetTop-8,behavior:'smooth'});}
+function goBack(){if(history.state?.v&&history.state.v!=='list')history.back();else{cur=null;view('list',false);}}
+addEventListener('popstate',e=>{let v=e.state?.v||'list';if(v==='detail'&&!cur)v='list';if(v==='scan'&&$('#scan').hidden&&!front)v='list';if(v==='list')cur=null;view(v,false);});
+try{history.replaceState({v:'list'},'');}catch{}
+$('#backFab').onclick=goBack;
 $('#setBtn').onclick=()=>{$('#key').value=key();status('#keyStatus','');view('settings')};
-$('#setClose').onclick=()=>view('list');
+$('#setClose').onclick=goBack;
 $('#keySave').onclick=async()=>{const k=$('#key').value.trim();ls.set('ks_key',k);
  if(!k){status('#keyStatus','Schlüssel gelöscht.');return;}
  const b=$('#keySave');b.disabled=true;status('#keyStatus','Teste den Schlüssel …');
@@ -410,7 +417,7 @@ $('#fCam').onchange=e=>pick('f',e.target.files[0]);
 $('#bCam').onchange=e=>pick('b',e.target.files[0]);
 $('#scanBtn').onclick=()=>{resetScan();view('scan');$('#needKey').hidden=!!key();if(!key())status('#scanStatus','Für die Erkennung brauchst du einmalig einen kostenlosen Schlüssel.',true);};
 $('#needKey').onclick=()=>$('#setBtn').click();
-$('#cancelScan').onclick=$('#dropBtn').onclick=()=>{resetScan();view('list')};
+$('#cancelScan').onclick=$('#dropBtn').onclick=()=>{resetScan();goBack()};
 $('#stopBtn').onclick=()=>ctl?.abort();
 
 $('#goBtn').onclick=async()=>{if(!front)return;if(!key()){status('#scanStatus',errText(),true);$('#needKey').hidden=false;return;}
@@ -433,7 +440,7 @@ $('#goBtn').onclick=async()=>{if(!front)return;if(!key()){status('#scanStatus',e
 $('#rForm').oninput=()=>verdict($('#rGrade'),$('#rWert'),$('#rSpan'),readForm($('#rForm')));
 $('#saveBtn').onclick=async()=>{const b=$('#saveBtn');b.disabled=true;
  try{const now=Date.now();await dbPut({...readForm($('#rForm')),markt:draft?.markt||null,id:'k'+now.toString(36)+Math.random().toString(36).slice(2,6),front,back:back||null,erstellt:now,aktualisiert:now});
-  resetScan();await reload();view('list');status('#listStatus','Karte gespeichert.');}
+  resetScan();await reload();goBack();status('#listStatus','Karte gespeichert.');}
  catch{status('#saveStatus','Speichern hat nicht geklappt. Ist der Speicher voll?',true);}finally{b.disabled=false;}};
 
 /* ---------- Liste ---------- */
@@ -479,11 +486,11 @@ function links(d){const s=d.suchbegriff||[d.name,d.set,d.jahr,d.nummer].filter(B
  const out=[`<a class="btn" href="https://www.ebay.de/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">Verkaufte Angebote auf eBay</a>`];
  const cm={'Pokémon':'Pokemon','One Piece':'OnePiece'}[d.kategorie];if(cm)out.push(`<a class="btn" href="https://www.cardmarket.com/de/${cm}/Products/Search?searchString=${q}" target="_blank" rel="noopener">Auf Cardmarket suchen</a>`);
  return out.join('');}
-function openDetail(id){cur=cards.find(c=>c.id===id);if(!cur)return;delArm=false;$('#dDel').textContent='Löschen';$('#dDel').className='ghost';status('#dStatus','');
+function openDetail(id,push=true){cur=cards.find(c=>c.id===id);if(!cur)return;delArm=false;$('#dDel').textContent='Löschen';$('#dDel').className='ghost';status('#dStatus','');
  $('#dName').textContent=cur.name||'Unbekannte Karte';$('#dSub').textContent=[cur.kategorie,cur.hersteller,cur.set,cur.jahr,cur.nummer&&('#'+cur.nummer),cur.variante].filter(Boolean).join(' · ');
  $('#dPics').innerHTML=['front','back'].map(s=>imgUrl(cur,s)).filter(Boolean).map((u,i)=>`<img src="${u}" alt="${i?'Rückseite':'Vorderseite'}">`).join('');
- verdict($('#dGrade'),$('#dWert'),$('#dSpan'),cur);$('#dMk').innerHTML='';$('#dLinks').innerHTML=links(cur);renderForm($('#dForm'),cur);view('detail');}
-$('#closeDetail').onclick=()=>{cur=null;view('list')};
+ verdict($('#dGrade'),$('#dWert'),$('#dSpan'),cur);$('#dMk').innerHTML='';$('#dLinks').innerHTML=links(cur);renderForm($('#dForm'),cur);view('detail',push);}
+$('#closeDetail').onclick=goBack;
 $('#dForm').oninput=()=>verdict($('#dGrade'),$('#dWert'),$('#dSpan'),readForm($('#dForm')));
 $('#dPrice').onclick=async()=>{if(!cur)return;const b=$('#dPrice');b.disabled=true;status('#dStatus','Suche Marktpreise …');
  const d={...cur,...readForm($('#dForm'))};
@@ -498,7 +505,7 @@ $('#dPrice').onclick=async()=>{if(!cur)return;const b=$('#dPrice');b.disabled=tr
   renderForm($('#dForm'),d);verdict($('#dGrade'),$('#dWert'),$('#dSpan'),d);status('#dStatus',d.wert==null?'Die KI kennt den Preis nicht sicher. Bitte über eBay prüfen und selbst eintragen.':'KI-Schätzung eingetragen. Bitte über eBay prüfen.');}
  catch(e){status('#dStatus',errText(e),true);}finally{b.disabled=false;}};
 $('#dSave').onclick=async()=>{if(!cur)return;const b=$('#dSave');b.disabled=true;
- try{cur={...cur,...readForm($('#dForm')),aktualisiert:Date.now()};await dbPut(cur);await reload();openDetail(cur.id);status('#dStatus','Gespeichert.');}
+ try{cur={...cur,...readForm($('#dForm')),aktualisiert:Date.now()};await dbPut(cur);await reload();openDetail(cur.id,false);status('#dStatus','Gespeichert.');}
  catch{status('#dStatus','Speichern hat nicht geklappt.',true);}finally{b.disabled=false;}};
 $('#allPrices').onclick=async()=>{const b=$('#allPrices');b.disabled=true;let ok=0,skip=0;const all=await dbAll();
  for(const [i,c] of all.entries()){status('#allStatus',`Aktualisiere ${i+1} von ${all.length} …`);
@@ -509,7 +516,7 @@ $('#allPrices').onclick=async()=>{const b=$('#allPrices');b.disabled=true;let ok
  await reload();status('#allStatus',`${ok} Karten mit echtem Marktpreis aktualisiert, ${skip} ohne Marktdaten (Fußball, unbekannte Version …).`);b.disabled=false;};
 $('#dDel').onclick=async()=>{if(!cur)return;const b=$('#dDel');
  if(!delArm){delArm=true;b.textContent='Wirklich löschen?';b.className='danger';status('#dStatus','Noch mal tippen, um die Karte samt Fotos zu löschen.');return;}
- b.disabled=true;try{await dbDel(cur.id);cur=null;await reload();view('list');status('#listStatus','Karte gelöscht.');}
+ b.disabled=true;try{await dbDel(cur.id);await reload();goBack();status('#listStatus','Karte gelöscht.');}
  catch{status('#dStatus','Löschen hat nicht geklappt.',true);}finally{b.disabled=false;}};
 
 /* ---------- Sicherung ---------- */
