@@ -58,6 +58,11 @@ textarea{min-height:70px;resize:vertical}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0}
 .tools input{flex:1 1 220px;width:auto}
 .tools select{flex:1 1 180px;width:auto}
+.tools button{flex:none}
+#filtBtn[data-on]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.filt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:12px 14px;margin-bottom:14px;align-items:end}
+.filt label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+.count{font-size:14px;color:var(--mute);margin:10px 0 0}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .chips button{flex:none;background:var(--card);color:var(--ink);border:1.5px solid var(--line);min-height:40px;padding:6px 14px;border-radius:999px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -183,13 +188,30 @@ textarea{min-height:70px;resize:vertical}
       <div class="tools">
         <input id="q" type="search" placeholder="Suchen: Name, Set, Spieler …" aria-label="Sammlung durchsuchen">
         <select id="sort" aria-label="Sortieren">
-          <option value="wert">Wert (hoch → niedrig)</option>
+          <option value="wert">Preis: hoch → niedrig</option>
+          <option value="wertAuf">Preis: niedrig → hoch</option>
+          <option value="name">Name: A → Z</option>
+          <option value="nameAb">Name: Z → A</option>
+          <option value="grade">Grade: hoch → niedrig</option>
+          <option value="gradeAuf">Grade: niedrig → hoch</option>
+          <option value="jahrNeu">Jahr: neu → alt</option>
+          <option value="jahrAlt">Jahr: alt → neu</option>
           <option value="neu">Zuletzt hinzugefügt</option>
-          <option value="grade">Grade (hoch → niedrig)</option>
-          <option value="name">Name A–Z</option>
+          <option value="alt">Zuerst hinzugefügt</option>
         </select>
+        <button id="filtBtn" type="button" class="ghost" aria-expanded="false">Filter</button>
+      </div>
+      <div class="filt panel" id="filt" hidden>
+        <label>Preis von (€)<input id="fMin" inputmode="decimal" placeholder="0"></label>
+        <label>Preis bis (€)<input id="fMax" inputmode="decimal" placeholder="beliebig"></label>
+        <label>Grade ab<select id="fGrade"><option value="">alle</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+        <label>Hersteller<select id="fHer"><option value="">alle</option></select></label>
+        <label>Jahr<select id="fJahr"><option value="">alle</option></select></label>
+        <label>Sicherheit<select id="fSich"><option value="">alle</option><option>hoch</option><option>mittel</option><option>niedrig</option></select></label>
+        <button id="fReset" type="button" class="ghost">Filter zurücksetzen</button>
       </div>
       <div class="chips" id="chips"></div>
+      <p class="count" id="count"></p>
       <p class="status" id="listStatus"></p>
       <div class="grid" id="grid"></div>
       <div id="empty" hidden>
@@ -333,15 +355,38 @@ $('#saveBtn').onclick=async()=>{const b=$('#saveBtn');b.disabled=true;
 function stats(){const n=cards.length,sum=cards.reduce((a,c)=>a+(num(c.wert)||0),0),gs=cards.map(c=>num(c.grade)).filter(x=>x!=null);
  $('#sCount').textContent=n;$('#sValue').textContent=eur(sum);$('#sGrade').textContent=gs.length?(gs.reduce((a,b)=>a+b,0)/gs.length).toFixed(1).replace('.',','):'–';}
 const renderChips=()=>{$('#chips').innerHTML=CHIPS.map(([k,l])=>`<button type="button" data-c="${k}" aria-pressed="${chip===k}">${l}</button>`).join('')};
+const FKEYS=['fMin','fMax','fGrade','fHer','fJahr','fSich'];
+function fillOpts(id,vals){const el=$('#'+id),cur=el.value;if(cur&&!vals.includes(cur))vals=[...vals,cur];el.innerHTML='<option value="">alle</option>'+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('');}
+const jahrNum=c=>{const m=String(c.jahr||'').match(/\d{4}/);return m?+m[0]:null};
+function saveView(){ls.set('ks_view',JSON.stringify({sort:$('#sort').value,chip,f:Object.fromEntries(FKEYS.map(k=>[k,$('#'+k).value]))}));}
 function renderList(){stats();const q=$('#q').value.trim().toLowerCase(),s=$('#sort').value;
+ fillOpts('fHer',[...new Set(cards.map(c=>String(c.hersteller||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de')));
+ fillOpts('fJahr',[...new Set(cards.map(jahrNum).filter(Boolean))].sort((a,b)=>b-a).map(String));
  let L=cards.filter(c=>chip==='alle'||(chip==='andere'?!['Fußball','Pokémon','One Piece'].includes(c.kategorie):c.kategorie===chip));
  if(q)L=L.filter(c=>['name','set','hersteller','variante','jahr','nummer','suchbegriff'].some(k=>String(c[k]||'').toLowerCase().includes(q)));
- const by={wert:(a,b)=>(num(b.wert)||0)-(num(a.wert)||0),neu:(a,b)=>(b.erstellt||0)-(a.erstellt||0),grade:(a,b)=>(num(b.grade)||0)-(num(a.grade)||0),name:(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'de')};
- L.sort(by[s]);$('#empty').hidden=cards.length>0;
+ const fMin=num($('#fMin').value),fMax=num($('#fMax').value),fG=num($('#fGrade').value),fH=$('#fHer').value,fJ=$('#fJahr').value,fS=$('#fSich').value;
+ if(fMin!=null)L=L.filter(c=>(num(c.wert)??0)>=fMin);
+ if(fMax!=null)L=L.filter(c=>(num(c.wert)??0)<=fMax);
+ if(fG!=null)L=L.filter(c=>(num(c.grade)??0)>=fG);
+ if(fH)L=L.filter(c=>String(c.hersteller||'').trim()===fH);
+ if(fJ)L=L.filter(c=>String(jahrNum(c))===fJ);
+ if(fS)L=L.filter(c=>c.sicherheit===fS);
+ const active=[fMin,fMax,fG].some(v=>v!=null)||fH||fJ||fS;$('#filtBtn').toggleAttribute('data-on',!!active);$('#filtBtn').textContent=active?'Filter aktiv':'Filter';
+ const nm=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'de',{sensitivity:'base'}),W=c=>num(c.wert),G=c=>num(c.grade);
+ const last=(x,y,f)=>x==null&&y==null?0:x==null?1:y==null?-1:f(x,y);
+ const by={wert:(a,b)=>last(W(a),W(b),(x,y)=>y-x),wertAuf:(a,b)=>last(W(a),W(b),(x,y)=>x-y),name:nm,nameAb:(a,b)=>nm(b,a),grade:(a,b)=>last(G(a),G(b),(x,y)=>y-x),gradeAuf:(a,b)=>last(G(a),G(b),(x,y)=>x-y),
+  jahrNeu:(a,b)=>last(jahrNum(a),jahrNum(b),(x,y)=>y-x),jahrAlt:(a,b)=>last(jahrNum(a),jahrNum(b),(x,y)=>x-y),neu:(a,b)=>(b.erstellt||0)-(a.erstellt||0),alt:(a,b)=>(a.erstellt||0)-(b.erstellt||0)};
+ L.sort((a,b)=>(by[s]||by.wert)(a,b)||nm(a,b));$('#empty').hidden=cards.length>0;
+ $('#count').textContent=cards.length?(L.length===cards.length?`${L.length} Karten`:`${L.length} von ${cards.length} Karten`)+` · zusammen ${eur(L.reduce((a,c)=>a+(num(c.wert)||0),0))}`:'';
  $('#grid').innerHTML=L.map(c=>{const u=imgUrl(c,'front');return `<button class="tile" type="button" data-id="${esc(c.id)}"><div class="ph">${u?`<img src="${u}" alt="" loading="lazy">`:''}${num(c.grade)!=null?`<span class="g">${esc(String(c.grade).replace('.',','))}</span>`:''}</div><span class="n">${esc(c.name||'Unbekannte Karte')}</span><span class="s">${esc([c.set,c.jahr].filter(Boolean).join(' · '))}</span><span class="v">${eur(num(c.wert))}</span></button>`}).join('');
  if(cards.length&&!L.length)$('#grid').innerHTML='<p class="center" style="grid-column:1/-1">Keine Karte passt zur Suche.</p>';}
-$('#chips').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;chip=b.dataset.c;renderChips();renderList();};
-$('#q').oninput=renderList;$('#sort').onchange=renderList;
+$('#chips').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;chip=b.dataset.c;renderChips();renderList();saveView();};
+$('#q').oninput=renderList;$('#sort').onchange=()=>{renderList();saveView()};
+$('#filtBtn').onclick=()=>{const p=$('#filt');p.hidden=!p.hidden;$('#filtBtn').setAttribute('aria-expanded',String(!p.hidden));};
+$('#filt').oninput=$('#filt').onchange=()=>{renderList();saveView()};
+$('#fReset').onclick=()=>{FKEYS.forEach(k=>$('#'+k).value='');renderList();saveView();};
+try{const v=JSON.parse(ls.get('ks_view')||'{}');if(v.sort&&$('#sort').querySelector(`option[value="${v.sort}"]`))$('#sort').value=v.sort;if(CHIPS.some(c=>c[0]===v.chip))chip=v.chip;
+ for(const k of FKEYS){const val=v.f?.[k];if(val==null)continue;const el=$('#'+k);if(el.tagName==='SELECT'&&val&&!el.querySelector(`option[value="${CSS.escape(val)}"]`))el.add(new Option(val,val));el.value=val;}}catch{}
 $('#grid').onclick=e=>{const t=e.target.closest('.tile');if(t)openDetail(t.dataset.id);};
 
 /* ---------- Detail ---------- */
