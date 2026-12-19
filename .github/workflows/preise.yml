@@ -1,0 +1,27 @@
+name: Preise aktualisieren
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/sync-onepiece.mjs', '.github/workflows/preise.yml']
+permissions:
+  contents: write
+concurrency: preise
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/sync-onepiece.mjs
+      - name: Änderungen speichern
+        run: |
+          git config user.name "preise-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/onepiece.json
+          git diff --cached --quiet || (git commit -m "One-Piece-Preise aktualisiert" && git push)
