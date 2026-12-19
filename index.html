@@ -238,7 +238,7 @@ const FIELDS=[
  ['slab','Offiziell gegradet (Slab)'],['grade','Grade (PSA 1–10)','num'],['gradeSpanne','Grade-Spanne'],['zentrierung','Zentrierung'],['ecken','Ecken (1–10)','num'],['kanten','Kanten (1–10)','num'],['oberflaeche','Oberfläche (1–10)','num'],['gradeNotiz','Notiz zum Zustand','area','wide'],
  ['wert','Wert ca. (€)','num'],['wertMin','Wert von (€)','num'],['wertMax','Wert bis (€)','num'],['wertGraded','Wert gegradet (€)','num'],['sicherheit','Sicherheit','sich'],['suchbegriff','Suchbegriff','text','wide'],['hinweise','Hinweise','area','wide']];
 const NUMS=FIELDS.filter(f=>f[2]==='num').map(f=>f[0]);
-const VISION=['gemini-3.5-flash','gemini-2.5-flash'],PRICE='gemini-2.5-flash';
+const MODELS={vision:['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3-flash-preview','gemini-3.1-flash-lite','gemini-2.5-flash'],price:['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3-flash-preview','gemini-2.5-flash']};
 
 const P_SCAN=`Du bist Experte für Sammelkarten (Fußball- und andere Sportkarten wie Topps, Panini, Upper Deck; Pokémon; One Piece; andere Trading Card Games) und für Grading nach der PSA-Skala.
 Bild 1 ist die Vorderseite, Bild 2 die Rückseite derselben Karte (gibt es nur ein Bild, ist es die Vorderseite).
@@ -280,7 +280,14 @@ async function gem(model,parts,{search=false,signal}={}){
  const c=j.candidates?.[0];if(!c?.content){const e=new Error('leer');e.kind='empty';throw e;}
  const src=(c.groundingMetadata?.groundingChunks||[]).map(x=>x.web).filter(w=>w?.uri).slice(0,5).map(w=>({title:String(w.title||'Quelle'),uri:String(w.uri)}));
  return {text:(c.content.parts||[]).map(p=>p.text||'').join(''),src};}
-async function gemVision(parts,signal){let last;for(const m of VISION){try{return await gem(m,parts,{signal})}catch(e){last=e;if(!(e.status===404||(e.status===400&&/model/i.test(e.message))))throw e;}}throw last;}
+const modelGone=e=>e?.status===404||/no longer available|not found|is not supported for|deprecated|unknown model|not available/i.test(e?.message||'');
+async function gemAny(role,parts,opts={}){const saved=ls.get('ks_m_'+role);let list=[...new Set([saved,...MODELS[role]].filter(Boolean))];if(opts.search)list=list.slice(0,2);let last;
+ for(const m of list){try{const r=await gem(m,parts,opts);ls.set('ks_m_'+role,m);return r}catch(e){last=e;if(e?.name==='AbortError'||!modelGone(e))throw e;}}throw last;}
+const gemVision=(parts,signal)=>gemAny('vision',parts,{signal});
+async function gemPrice(text,live,signal){
+ if(live&&Date.now()>+(ls.get('ks_nosearch')||0)){try{const r=await gemAny('price',[{text}],{search:true,signal});r.live=true;return r}
+  catch(e){if(e?.name==='AbortError'||e?.status===401||e?.status===403||(e?.status===400&&/key/i.test(e.message||'')))throw e;ls.set('ks_nosearch',String(Date.now()+6*3600e3));}}
+ const r=await gemAny('price',[{text:text+'\nEine Websuche ist gerade nicht verfügbar: schätze aus deinem Wissen und setze sicherheit höchstens auf "mittel".'}],{signal});r.live=false;return r;}
 function errText(e){
  if(e?.name==='AbortError')return 'Abgebrochen.';
  if(!key())return 'Bitte zuerst in den Einstellungen (⚙︎) den kostenlosen Schlüssel eintragen.';
@@ -317,7 +324,7 @@ $('#live').onchange=e=>ls.set('ks_live',e.target.checked?'1':'0');
 $('#keySave').onclick=async()=>{const k=$('#key').value.trim();ls.set('ks_key',k);ls.set('ks_live',$('#live').checked?'1':'0');
  if(!k){status('#keyStatus','Schlüssel gelöscht.');return;}
  const b=$('#keySave');b.disabled=true;status('#keyStatus','Teste den Schlüssel …');
- try{await gem(PRICE,[{text:'Antworte nur mit {"ok":true}'}]);status('#keyStatus','Schlüssel funktioniert. Du kannst jetzt Karten scannen.');}
+ try{await gemAny('price',[{text:'Antworte nur mit {"ok":true}'}]);status('#keyStatus','Schlüssel funktioniert. Du kannst jetzt Karten scannen.');}
  catch(e){status('#keyStatus',errText(e),true);}finally{b.disabled=false;}};
 
 /* ---------- Scannen ---------- */
@@ -343,7 +350,7 @@ $('#goBtn').onclick=async()=>{if(!front)return;if(!key()){status('#scanStatus',e
   if(r&&r.istKarte===false){status('#scanStatus','Auf den Fotos wurde keine Sammelkarte erkannt. Bitte noch mal fotografieren.',true);return;}
   draft=clean(r);draft.quellen=[];
   if(ls.get('ks_live')!=='0'){status('#scanStatus','Suche aktuelle Preise bei Cardmarket und eBay …');
-   try{const p=await gem(PRICE,[{text:P_PRICE(draft)}],{search:true,signal:sig});applyPrice(draft,parseJSON(p.text));draft.quellen=p.src;}
+   try{const p=await gemPrice(P_PRICE(draft),true,sig);applyPrice(draft,parseJSON(p.text));draft.quellen=p.src;if(!p.live)draft.hinweise=(draft.hinweise?draft.hinweise+' ':'')+'(Ohne Live-Suche geschätzt.)';}
    catch(e){if(e?.name==='AbortError')throw e;draft.hinweise=(draft.hinweise?draft.hinweise+' ':'')+'(Live-Preissuche fehlgeschlagen, Wert ist eine Schätzung.)';}}
   renderForm($('#rForm'),draft);verdict($('#rGrade'),$('#rWert'),$('#rSpan'),draft);$('#rSrc').innerHTML=srcHtml(draft.quellen);$('#result').hidden=false;
   status('#scanStatus','Erkannt. Prüfe die Angaben und korrigiere, was nicht stimmt.');
@@ -409,7 +416,7 @@ $('#dSave').onclick=async()=>{if(!cur)return;const b=$('#dSave');b.disabled=true
  catch{status('#dStatus','Speichern hat nicht geklappt.',true);}finally{b.disabled=false;}};
 $('#dPrice').onclick=async()=>{if(!cur)return;if(!key()){status('#dStatus',errText(),true);return;}const b=$('#dPrice');b.disabled=true;
  const d=readForm($('#dForm'));const live=ls.get('ks_live')!=='0';status('#dStatus',live?'Suche aktuelle Preise …':'Schätze den Wert neu …');
- try{const p=await gem(PRICE,[{text:P_PRICE(d)+(live?'':'\nKeine Websuche verfügbar: schätze aus deinem Wissen.')}],{search:live});applyPrice(d,parseJSON(p.text));
+ try{const p=await gemPrice(P_PRICE(d),live);applyPrice(d,parseJSON(p.text));
   renderForm($('#dForm'),d);verdict($('#dGrade'),$('#dWert'),$('#dSpan'),d);if(p.src.length){cur.quellen=p.src;$('#dSrc').innerHTML=srcHtml(p.src);}
   status('#dStatus','Neue Schätzung eingetragen. Mit „Änderungen speichern“ übernehmen.');}
  catch(e){status('#dStatus',errText(e),true);}finally{b.disabled=false;}};
