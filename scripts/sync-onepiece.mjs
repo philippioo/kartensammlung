@@ -1,5 +1,6 @@
 // Lädt einmal täglich die One-Piece-Kartenpreise von tcgcsv.com (TCGplayer-Daten) und schreibt data/onepiece.json
-import { writeFile, readFile } from 'node:fs/promises';
+import { writeFile, readFile, mkdir } from 'node:fs/promises';
+await mkdir('data', { recursive: true });
 const UA = { 'User-Agent': 'Kartensammlung/1.0 (github.com/philippioo/kartensammlung)' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function get(u) { const r = await fetch(u, { headers: UA }); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
