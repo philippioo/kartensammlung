@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kartensammlung</title>
+<meta name="theme-color" content="#d7263d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#f4f1ec;--card:#fff;--ink:#16130f;--mute:#6b645c;--line:#e2dcd3;--red:#d7263d;--red2:#b81d32;--holo:linear-gradient(120deg,#ffd6e8,#c7f0ff 35%,#e6d4ff 60%,#fff3c4)}
+@media(prefers-color-scheme:dark){:root{--bg:#121013;--card:#1d1a1f;--ink:#f1ede7;--mute:#a59d95;--line:#2e2a31;--red2:#ff5a6e}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(18px,4vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{line-height:1.05;margin:0;letter-spacing:-.01em}
+h1{font-weight:900;font-size:clamp(32px,6vw,52px)}
+h2{font-weight:800;font-size:clamp(21px,3vw,28px)}
+.top{background:var(--red);color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + clamp(20px,4vw,44px))}
+.top p{margin:.4em 0 0;opacity:.92;max-width:52ch}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+.stat{background:rgba(255,255,255,.15);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-weight:900;font-size:clamp(21px,4vw,32px);line-height:1.1}
+.stat span{font-size:13px;opacity:.92}
+button,.btn{font:600 16px system-ui,sans-serif;border:0;border-radius:12px;min-height:44px;padding:10px 18px;cursor:pointer;background:var(--ink);color:var(--bg);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.topbtns{display:flex;gap:10px;margin-top:20px;max-width:520px}
+.big{background:#fff;color:var(--red);font-size:18px;flex:1;min-height:54px}
+.gear{background:rgba(255,255,255,.18);color:#fff;min-height:54px;padding:10px 16px}
+.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.danger{background:var(--red);color:#fff}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,28px)}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0;max-width:520px}
+label.slot{aspect-ratio:63/88;border:2px dashed var(--line);border-radius:14px;display:grid;place-items:center;text-align:center;cursor:pointer;overflow:hidden;position:relative;background:var(--bg);color:var(--mute);font-weight:600;padding:8px}
+label.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+label.slot svg{width:40px;height:40px;display:block;margin:0 auto 6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.status{color:var(--mute);margin:10px 0 0;min-height:1.5em}
+.status.err{color:var(--red2)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px 16px;margin-top:16px}
+.form label,.set label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+.form .wide{grid-column:1/-1}
+input,select,textarea{font:16px system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-top:16px;padding:16px;border-radius:14px;background:var(--bg)}
+.grade{width:86px;height:86px;border-radius:16px;background:var(--holo);color:#16130f;display:grid;place-items:center;text-align:center;font-weight:900;font-size:34px;line-height:1}
+.grade small{display:block;font-weight:600;font-size:11px;margin-top:4px}
+.worth b{font-weight:900;font-size:clamp(26px,5vw,36px);line-height:1.1;display:block}
+.worth span{color:var(--mute);font-size:14px}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.src{font-size:13px;margin:10px 0 0;display:grid;gap:4px}
+.src a{color:var(--red2);overflow-wrap:anywhere}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0}
+.tools input{flex:1 1 220px;width:auto}
+.tools select{flex:1 1 180px;width:auto}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chips button{flex:none;background:var(--card);color:var(--ink);border:1.5px solid var(--line);min-height:40px;padding:6px 14px;border-radius:999px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;margin-top:12px}
+.tile{all:unset;cursor:pointer;display:grid;gap:6px;border-radius:14px}
+.tile:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.tile .ph{aspect-ratio:63/88;border-radius:12px;overflow:hidden;background:var(--line);position:relative;box-shadow:0 6px 14px rgba(0,0,0,.12)}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .g{position:absolute;top:8px;right:8px;background:var(--holo);color:#16130f;font-weight:900;font-size:15px;border-radius:8px;padding:3px 8px}
+.tile .n{font-weight:600;font-size:14px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tile .v{font-weight:800;font-size:16px;color:var(--red2)}
+.tile .s{font-size:12px;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.empty{display:grid;grid-template-columns:repeat(3,minmax(0,90px));gap:12px;justify-content:center;margin:20px 0}
+.empty i{aspect-ratio:63/88;border:2px dashed var(--line);border-radius:10px}
+.center{text-align:center;color:var(--mute)}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:520px;margin-top:12px}
+.pics img{width:100%;aspect-ratio:63/88;object-fit:cover;border-radius:12px;background:var(--line)}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.links a{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);font-size:14px}
+.set{display:grid;gap:14px;max-width:620px;margin-top:14px}
+.set ol{margin:0;padding-left:1.2em;display:grid;gap:4px}
+.set a{color:var(--red2)}
+.check{display:flex!important;grid-template-columns:none;align-items:center;gap:10px!important;font-size:15px!important;color:var(--ink)!important}
+.check input{width:24px;height:24px;min-height:0;flex:none}
+.hint{background:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px}
+@media(max-width:560px){.stats{gap:8px}.stat{padding:10px}.stat span{font-size:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <h1>Kartensammlung</h1>
+    <p>Vorder- und Rückseite fotografieren – die KI erkennt die Karte, schätzt Grading und Wert.</p>
+    <div class="stats">
+      <div class="stat"><b id="sCount">0</b><span>Karten</span></div>
+      <div class="stat"><b id="sValue">0 €</b><span>Wert ca.</span></div>
+      <div class="stat"><b id="sGrade">–</b><span>Ø Grade</span></div>
+    </div>
+    <div class="topbtns">
+      <button class="big" id="scanBtn" type="button">＋ Karte scannen</button>
+      <button class="gear" id="setBtn" type="button" aria-label="Einstellungen">⚙︎</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="band" id="settings" hidden>
+    <div class="wrap panel">
+      <h2>Einstellungen</h2>
+      <div class="set">
+        <div class="hint">
+          <b>Kostenloser KI-Schlüssel (einmalig, 2 Minuten)</b>
+          <ol>
+            <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> öffnen und mit einem Google-Konto anmelden.</li>
+            <li>„API-Schlüssel erstellen“ tippen und den Schlüssel kopieren.</li>
+            <li>Hier einfügen und speichern.</li>
+          </ol>
+          <p class="note">Kostenloser Tarif von Google Gemini: keine Zahlungsdaten nötig, mehrere hundert Scans pro Tag. Im kostenlosen Tarif darf Google die Eingaben zur Verbesserung seiner Dienste nutzen – also nur Karten fotografieren. Der Schlüssel bleibt nur auf diesem Handy.</p>
+        </div>
+        <label>Gemini-API-Schlüssel<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+        <label class="check"><input id="live" type="checkbox" checked> Live-Preise mit Google-Suche (Cardmarket, eBay)</label>
+        <div class="row"><button id="keySave" class="danger" type="button">Speichern &amp; testen</button><button id="setClose" class="ghost" type="button">Schließen</button></div>
+        <p class="status" id="keyStatus"></p>
+        <div class="hint">
+          <b>Sicherung</b>
+          <p class="note" style="margin-top:4px">Deine Sammlung liegt nur auf diesem Gerät. Speichere ab und zu eine Sicherung (z. B. in Google Drive).</p>
+          <div class="row" style="margin-top:10px"><button id="expBtn" class="ghost" type="button">Sicherung speichern</button><label class="btn ghost" for="impIn">Sicherung laden</label><input type="file" id="impIn" accept="application/json,.json" hidden></div>
+          <p class="status" id="bakStatus"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="scan" hidden>
+    <div class="wrap panel">
+      <h2>Neue Karte</h2>
+      <p class="note">Karte flach auf einen ruhigen Hintergrund legen, ohne Spiegelung, möglichst ohne Hülle. Tippe auf ein Feld für Kamera oder Galerie.</p>
+      <div class="slots">
+        <label class="slot" for="fIn"><img id="fImg" alt="Vorderseite" hidden><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Vorderseite</span></label>
+        <label class="slot" for="bIn"><img id="bImg" alt="Rückseite" hidden><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Rückseite</span></label>
+      </div>
+      <input type="file" id="fIn" accept="image/*" hidden>
+      <input type="file" id="bIn" accept="image/*" hidden>
+      <div class="row">
+        <button id="goBtn" type="button" class="danger" disabled>Karte erkennen</button>
+        <button id="stopBtn" type="button" class="ghost" hidden>Stopp</button>
+        <button id="cancelScan" type="button" class="ghost">Abbrechen</button>
+      </div>
+      <p class="status" id="scanStatus"></p>
+      <div id="result" hidden>
+        <div class="verdict"><div class="grade" id="rGrade">–</div><div class="worth"><b id="rWert">–</b><span id="rSpan"></span></div></div>
+        <div class="src" id="rSrc"></div>
+        <div class="form" id="rForm"></div>
+        <p class="note">Grade und Wert sind KI-Schätzungen aus Fotos und Websuche, kein echtes Grading. Vor einem Verkauf die verkauften Angebote prüfen.</p>
+        <div class="row" style="margin-top:14px"><button id="saveBtn" type="button" class="danger">In Sammlung speichern</button><button id="dropBtn" type="button" class="ghost">Verwerfen</button></div>
+        <p class="status" id="saveStatus"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="detail" hidden>
+    <div class="wrap panel">
+      <button type="button" class="ghost" id="closeDetail" style="margin-bottom:14px">← Zur Sammlung</button>
+      <h2 id="dName"></h2>
+      <p class="note" id="dSub"></p>
+      <div class="pics" id="dPics"></div>
+      <div class="verdict"><div class="grade" id="dGrade">–</div><div class="worth"><b id="dWert">–</b><span id="dSpan"></span></div></div>
+      <div class="src" id="dSrc"></div>
+      <div class="links" id="dLinks"></div>
+      <div class="form" id="dForm"></div>
+      <div class="row" style="margin-top:16px">
+        <button type="button" id="dSave" class="danger">Änderungen speichern</button>
+        <button type="button" id="dPrice" class="ghost">Wert neu schätzen</button>
+        <button type="button" id="dDel" class="ghost">Löschen</button>
+      </div>
+      <p class="status" id="dStatus"></p>
+    </div>
+  </section>
+
+  <section class="band" id="list">
+    <div class="wrap">
+      <h2>Sammlung</h2>
+      <div class="tools">
+        <input id="q" type="search" placeholder="Suchen: Name, Set, Spieler …" aria-label="Sammlung durchsuchen">
+        <select id="sort" aria-label="Sortieren">
+          <option value="wert">Wert (hoch → niedrig)</option>
+          <option value="neu">Zuletzt hinzugefügt</option>
+          <option value="grade">Grade (hoch → niedrig)</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+      <div class="chips" id="chips"></div>
+      <p class="status" id="listStatus"></p>
+      <div class="grid" id="grid"></div>
+      <div id="empty" hidden>
+        <div class="empty"><i></i><i></i><i></i></div>
+        <p class="center">Noch keine Karten. Tippe oben auf „Karte scannen“ und fotografiere deine erste Karte.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{if(typeof v==='number')return isFinite(v)?v:null;const n=parseFloat(String(v??'').replace(/[^\d,.-]/g,'').replace(',','.'));return isFinite(n)?n:null};
+const eur=n=>n==null?'–':new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:n<20?2:0}).format(n);
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const KATS=['Fußball','Sport (andere)','Pokémon','One Piece','TCG (andere)','Sticker','Sonstiges'];
+const CHIPS=[['alle','Alle'],['Fußball','Fußball'],['Pokémon','Pokémon'],['One Piece','One Piece'],['andere','Andere']];
+const FIELDS=[
+ ['name','Karte / Spieler','text','wide'],['kategorie','Kategorie','kat'],['hersteller','Hersteller'],['set','Set / Serie'],['jahr','Jahr'],['nummer','Kartennummer'],['variante','Variante / Parallel'],['sprache','Sprache'],
+ ['grade','Grade (PSA 1–10)','num'],['gradeSpanne','Grade-Spanne'],['zentrierung','Zentrierung'],['ecken','Ecken (1–10)','num'],['kanten','Kanten (1–10)','num'],['oberflaeche','Oberfläche (1–10)','num'],['gradeNotiz','Notiz zum Zustand','area','wide'],
+ ['wert','Wert ca. (€)','num'],['wertMin','Wert von (€)','num'],['wertMax','Wert bis (€)','num'],['wertGraded','Wert gegradet (€)','num'],['sicherheit','Sicherheit','sich'],['suchbegriff','Suchbegriff','text','wide'],['hinweise','Hinweise','area','wide']];
+const NUMS=FIELDS.filter(f=>f[2]==='num').map(f=>f[0]);
+const VISION=['gemini-3.5-flash','gemini-2.5-flash'],PRICE='gemini-2.5-flash';
+
+const P_SCAN=`Du bist Experte für Sammelkarten (Fußball- und andere Sportkarten wie Topps, Panini, Upper Deck; Pokémon; One Piece; andere Trading Card Games) und für Grading nach der PSA-Skala.
+Bild 1 ist die Vorderseite, Bild 2 die Rückseite derselben Karte (gibt es nur ein Bild, ist es die Vorderseite).
+1. Bestimme die Karte so genau wie möglich: Name (Spieler oder Charakter plus Kartentitel), Kategorie, Hersteller, Set/Serie, Jahr, Kartennummer, Variante (z. B. Parallel, Refractor, Holo, Reverse Holo, Alt Art, nummeriert /99, Rookie, Autogramm, Patch) und Sprache. Nutze die Rückseite für Nummer, Jahr und Copyright. Was du nicht sicher erkennst, lässt du leer oder kennzeichnest es mit "(vermutlich)".
+2. Beurteile den Zustand nur nach dem, was auf den Fotos sichtbar ist: Zentrierung vorne und hinten (z. B. "vorne 55/45 LR, 60/40 OU; hinten 65/35"), Ecken, Kanten und Oberfläche je 1–10. Leite daraus eine geschätzte PSA-Note ab (1–10, halbe Schritte erlaubt) und eine realistische Spanne. Sei streng: Handyfotos verbergen feine Kratzer und Druckfehler, im Zweifel niedriger. Erwähne Hülle/Toploader, Spiegelungen oder Unschärfe in gradeNotiz.
+3. Schätze den ungefähren Marktwert in Euro für den deutschen/europäischen Markt (Cardmarket für TCG, verkaufte eBay.de-Angebote für Sportkarten) im gezeigten Zustand, ungegradet: wert = bester Schätzwert, wertMin und wertMax = realistische Spanne; wertGraded = ungefährer Wert mit der geschätzten PSA-Note. Schätze konservativ; bei Unsicherheit breite Spanne und sicherheit "niedrig".
+4. suchbegriff = der beste Suchbegriff, um genau diese Karte auf eBay oder Cardmarket zu finden.
+Wenn keine Sammelkarte zu sehen ist, setze istKarte auf false.
+Antworte nur mit einem JSON-Objekt in genau dieser Form, Zahlen als Zahlen, Texte auf Deutsch:
+{"istKarte":true,"name":"","kategorie":"Fußball | Sport (andere) | Pokémon | One Piece | TCG (andere) | Sticker | Sonstiges","hersteller":"","set":"","jahr":"","nummer":"","variante":"","sprache":"","zentrierung":"","ecken":8,"kanten":8,"oberflaeche":8,"grade":8,"gradeSpanne":"7–8","gradeNotiz":"","wert":5,"wertMin":3,"wertMax":8,"wertGraded":20,"sicherheit":"mittel","suchbegriff":"","hinweise":""}`;
+const P_PRICE=d=>`Suche im Web nach aktuellen Preisen für diese Sammelkarte auf dem deutschen/europäischen Markt: Cardmarket (Preistrend, ab-Preis) für Trading Card Games, bei Sportkarten vor allem verkaufte eBay.de-Angebote, sonst vergleichbare Händler. Achte genau auf Set, Nummer, Variante und Sprache.
+Karte: ${JSON.stringify({name:d.name,kategorie:d.kategorie,hersteller:d.hersteller,set:d.set,jahr:d.jahr,nummer:d.nummer,variante:d.variante,sprache:d.sprache,suchbegriff:d.suchbegriff})}
+Zustand: geschätzt PSA ${d.grade??'?'} (${d.gradeNotiz||'keine Notiz'}).
+Gib Preise in Euro an (Dollar grob umrechnen). wert = realistischer Preis ungegradet in diesem Zustand, wertMin/wertMax = Spanne, wertGraded = Preis gegradet mit dieser Note. Wenn du keine passenden Preise findest, schätze konservativ und setze sicherheit auf "niedrig".
+Antworte nur mit einem JSON-Objekt: {"wert":5,"wertMin":3,"wertMax":8,"wertGraded":20,"sicherheit":"hoch | mittel | niedrig","hinweise":"ein Satz: worauf die Preise beruhen"}`;
+
+let cards=[],front=null,back=null,draft=null,ctl=null,cur=null,chip='alle',delArm=false;const urls=new Map();
+
+/* ---------- Speicher (IndexedDB) ---------- */
+const dbp=new Promise((res,rej)=>{const r=indexedDB.open('kartensammlung',1);r.onupgradeneeded=()=>r.result.createObjectStore('karten',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+function store(mode,fn){return dbp.then(d=>new Promise((res,rej)=>{const t=d.transaction('karten',mode);const q=fn(t.objectStore('karten'));t.oncomplete=()=>res(q?.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}))}
+const dbAll=()=>store('readonly',s=>s.getAll());
+const dbPut=c=>store('readwrite',s=>s.put(c));
+const dbDel=id=>store('readwrite',s=>s.delete(id));
+async function reload(){try{cards=await dbAll()||[];renderList();}catch{status('#listStatus','Speicher konnte nicht geöffnet werden.',true)}}
+function imgUrl(c,side){const b=c[side];if(!(b instanceof Blob))return '';const k=c.id+side+(c.aktualisiert||0);if(!urls.has(k))urls.set(k,URL.createObjectURL(b));return urls.get(k);}
+
+/* ---------- Gemini ---------- */
+const key=()=>ls.get('ks_key')||'';
+const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch{}const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f){try{return JSON.parse(f[1])}catch{}}const a=t.indexOf('{'),z=t.lastIndexOf('}');if(a>=0&&z>a){try{return JSON.parse(t.slice(a,z+1))}catch{}}const e=new Error('json');e.kind='json';throw e;}
+async function gem(model,parts,{search=false,signal}={}){
+ const body={contents:[{role:'user',parts}],generationConfig:{temperature:.2}};
+ if(search)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key()},body:JSON.stringify(body),signal});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){const e=new Error(j?.error?.message||('HTTP '+r.status));e.status=r.status;e.gstatus=j?.error?.status;throw e;}
+ const c=j.candidates?.[0];if(!c?.content){const e=new Error('leer');e.kind='empty';throw e;}
+ const src=(c.groundingMetadata?.groundingChunks||[]).map(x=>x.web).filter(w=>w?.uri).slice(0,5).map(w=>({title:String(w.title||'Quelle'),uri:String(w.uri)}));
+ return {text:(c.content.parts||[]).map(p=>p.text||'').join(''),src};}
+async function gemVision(parts,signal){let last;for(const m of VISION){try{return await gem(m,parts,{signal})}catch(e){last=e;if(!(e.status===404||(e.status===400&&/model/i.test(e.message))))throw e;}}throw last;}
+function errText(e){
+ if(e?.name==='AbortError')return 'Abgebrochen.';
+ if(!key())return 'Bitte zuerst in den Einstellungen (⚙︎) den kostenlosen Schlüssel eintragen.';
+ if(e?.status===400&&/key/i.test(e.message)||e?.status===401||e?.status===403)return 'Der Schlüssel funktioniert nicht. Bitte in den Einstellungen prüfen.';
+ if(e?.status===429)return 'Kostenloses Limit gerade erreicht. In ein paar Minuten (oder morgen) wieder versuchen.';
+ if(e?.status>=500)return 'Der KI-Dienst ist gerade überlastet. Bitte gleich noch mal versuchen.';
+ if(e?.kind==='json'||e?.kind==='empty')return 'Die Antwort war unvollständig. Bitte noch mal versuchen.';
+ if(e instanceof TypeError)return 'Keine Verbindung. Bitte Internet prüfen.';
+ return 'Das hat nicht geklappt: '+(e?.message||'unbekannter Fehler');}
+
+/* ---------- Formular ---------- */
+function field(f,v){const [k,l,t,w]=f,val=v??'';let inp;
+ if(t==='kat')inp=`<select data-k="${k}">${KATS.map(x=>`<option${x===val?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+ else if(t==='sich')inp=`<select data-k="${k}">${['hoch','mittel','niedrig'].map(x=>`<option${x===val?' selected':''}>${x}</option>`).join('')}</select>`;
+ else if(t==='area')inp=`<textarea data-k="${k}">${esc(val)}</textarea>`;
+ else inp=`<input data-k="${k}" ${t==='num'?'inputmode="decimal"':''} value="${esc(val)}">`;
+ return `<label class="${w?'wide':''}">${esc(l)}${inp}</label>`;}
+const renderForm=(el,d)=>{el.innerHTML=FIELDS.map(f=>field(f,d[f[0]])).join('')};
+function readForm(el){const o={};el.querySelectorAll('[data-k]').forEach(i=>{const k=i.dataset.k;o[k]=NUMS.includes(k)?num(i.value):i.value.trim()});return o;}
+function clean(r){const o={};FIELDS.forEach(([k])=>{o[k]=NUMS.includes(k)?num(r?.[k]):String(r?.[k]??'').trim()});
+ if(!KATS.includes(o.kategorie)){const raw=String(r?.kategorie||'').toLowerCase();o.kategorie=KATS.find(x=>raw.includes(x.toLowerCase().split(' ')[0]))||'Sonstiges';}
+ if(!['hoch','mittel','niedrig'].includes(o.sicherheit))o.sicherheit='mittel';return o;}
+function applyPrice(d,p){['wert','wertMin','wertMax','wertGraded'].forEach(k=>{const v=num(p?.[k]);if(v!=null)d[k]=v});if(['hoch','mittel','niedrig'].includes(p?.sicherheit))d.sicherheit=p.sicherheit;if(p?.hinweise)d.hinweise=String(p.hinweise);return d;}
+function verdict(g,w,s,d){g.innerHTML=d.grade!=null?`<div>${esc(String(d.grade).replace('.',','))}<small>PSA ca.</small></div>`:'–';
+ w.textContent=eur(d.wert);s.textContent=[(d.wertMin!=null&&d.wertMax!=null)?`Spanne ${eur(d.wertMin)} – ${eur(d.wertMax)}`:'',d.wertGraded!=null?`gegradet ca. ${eur(d.wertGraded)}`:'',d.sicherheit?`Sicherheit: ${d.sicherheit}`:''].filter(Boolean).join(' · ');}
+const srcHtml=q=>q?.length?'<b>Preisquellen:</b>'+q.map(x=>`<a href="${/^https:\/\//.test(x.uri)?esc(x.uri):'#'}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(''):'';
+function status(sel,t,err){const e=$(sel);e.textContent=t;e.className='status'+(err?' err':'');}
+
+/* ---------- Ansichten ---------- */
+function view(v){$('#settings').hidden=v!=='settings';$('#scan').hidden=v!=='scan';$('#detail').hidden=v!=='detail';$('#list').hidden=v==='detail'||v==='settings';scrollTo({top:v==='list'?0:$('#'+v).offsetTop-8,behavior:'smooth'});}
+$('#setBtn').onclick=()=>{$('#key').value=key();$('#live').checked=ls.get('ks_live')!=='0';status('#keyStatus','');view('settings')};
+$('#setClose').onclick=()=>view('list');
+$('#live').onchange=e=>ls.set('ks_live',e.target.checked?'1':'0');
+$('#keySave').onclick=async()=>{const k=$('#key').value.trim();ls.set('ks_key',k);ls.set('ks_live',$('#live').checked?'1':'0');
+ if(!k){status('#keyStatus','Schlüssel gelöscht.');return;}
+ const b=$('#keySave');b.disabled=true;status('#keyStatus','Teste den Schlüssel …');
+ try{await gem(PRICE,[{text:'Antworte nur mit {"ok":true}'}]);status('#keyStatus','Schlüssel funktioniert. Du kannst jetzt Karten scannen.');}
+ catch(e){status('#keyStatus',errText(e),true);}finally{b.disabled=false;}};
+
+/* ---------- Scannen ---------- */
+function shrink(file,max=1400){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('bild')),'image/jpeg',.86)};
+ im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bild'))};im.src=u});}
+function resetScan(){ctl?.abort();front=back=draft=null;['f','b'].forEach(x=>{const im=$('#'+x+'Img');im.hidden=true;im.removeAttribute('src');$('#'+x+'In').value='';im.nextElementSibling.hidden=false});
+ $('#result').hidden=true;status('#scanStatus','');status('#saveStatus','');$('#goBtn').disabled=true;$('#stopBtn').hidden=true;}
+async function pick(w,file){if(!file)return;try{const b=await shrink(file);if(w==='f')front=b;else back=b;const im=$('#'+w+'Img');im.src=URL.createObjectURL(b);im.hidden=false;im.nextElementSibling.hidden=true;$('#goBtn').disabled=!front;}
+ catch{status('#scanStatus','Dieses Foto konnte nicht geöffnet werden.',true)}}
+$('#fIn').onchange=e=>pick('f',e.target.files[0]);
+$('#bIn').onchange=e=>pick('b',e.target.files[0]);
+$('#scanBtn').onclick=()=>{resetScan();view('scan');if(!key())status('#scanStatus','Zuerst in den Einstellungen (⚙︎) den kostenlosen Schlüssel eintragen.',true);};
+$('#cancelScan').onclick=$('#dropBtn').onclick=()=>{resetScan();view('list')};
+$('#stopBtn').onclick=()=>ctl?.abort();
+
+$('#goBtn').onclick=async()=>{if(!front)return;if(!key()){status('#scanStatus',errText(),true);return;}
+ ctl=new AbortController();const sig=ctl.signal,go=$('#goBtn');go.disabled=true;$('#stopBtn').hidden=false;$('#result').hidden=true;
+ status('#scanStatus','Erkenne die Karte und prüfe den Zustand … (ca. 10–30 Sekunden)');
+ try{const parts=[{text:P_SCAN}];for(const b of [front,back].filter(Boolean))parts.push({inline_data:{mime_type:'image/jpeg',data:await blob64(b)}});
+  const r=parseJSON((await gemVision(parts,sig)).text);
+  if(r&&r.istKarte===false){status('#scanStatus','Auf den Fotos wurde keine Sammelkarte erkannt. Bitte noch mal fotografieren.',true);return;}
+  draft=clean(r);draft.quellen=[];
+  if(ls.get('ks_live')!=='0'){status('#scanStatus','Suche aktuelle Preise bei Cardmarket und eBay …');
+   try{const p=await gem(PRICE,[{text:P_PRICE(draft)}],{search:true,signal:sig});applyPrice(draft,parseJSON(p.text));draft.quellen=p.src;}
+   catch(e){if(e?.name==='AbortError')throw e;draft.hinweise=(draft.hinweise?draft.hinweise+' ':'')+'(Live-Preissuche fehlgeschlagen, Wert ist eine Schätzung.)';}}
+  renderForm($('#rForm'),draft);verdict($('#rGrade'),$('#rWert'),$('#rSpan'),draft);$('#rSrc').innerHTML=srcHtml(draft.quellen);$('#result').hidden=false;
+  status('#scanStatus','Erkannt. Prüfe die Angaben und korrigiere, was nicht stimmt.');
+ }catch(e){status('#scanStatus',errText(e),e?.name!=='AbortError');}
+ finally{go.disabled=!front;$('#stopBtn').hidden=true;}};
+$('#rForm').oninput=()=>verdict($('#rGrade'),$('#rWert'),$('#rSpan'),readForm($('#rForm')));
+$('#saveBtn').onclick=async()=>{const b=$('#saveBtn');b.disabled=true;
+ try{const now=Date.now();await dbPut({...readForm($('#rForm')),quellen:draft?.quellen||[],id:'k'+now.toString(36)+Math.random().toString(36).slice(2,6),front,back:back||null,erstellt:now,aktualisiert:now});
+  resetScan();await reload();view('list');status('#listStatus','Karte gespeichert.');}
+ catch{status('#saveStatus','Speichern hat nicht geklappt. Ist der Speicher voll?',true);}finally{b.disabled=false;}};
+
+/* ---------- Liste ---------- */
+function stats(){const n=cards.length,sum=cards.reduce((a,c)=>a+(num(c.wert)||0),0),gs=cards.map(c=>num(c.grade)).filter(x=>x!=null);
+ $('#sCount').textContent=n;$('#sValue').textContent=eur(sum);$('#sGrade').textContent=gs.length?(gs.reduce((a,b)=>a+b,0)/gs.length).toFixed(1).replace('.',','):'–';}
+const renderChips=()=>{$('#chips').innerHTML=CHIPS.map(([k,l])=>`<button type="button" data-c="${k}" aria-pressed="${chip===k}">${l}</button>`).join('')};
+function renderList(){stats();const q=$('#q').value.trim().toLowerCase(),s=$('#sort').value;
+ let L=cards.filter(c=>chip==='alle'||(chip==='andere'?!['Fußball','Pokémon','One Piece'].includes(c.kategorie):c.kategorie===chip));
+ if(q)L=L.filter(c=>['name','set','hersteller','variante','jahr','nummer','suchbegriff'].some(k=>String(c[k]||'').toLowerCase().includes(q)));
+ const by={wert:(a,b)=>(num(b.wert)||0)-(num(a.wert)||0),neu:(a,b)=>(b.erstellt||0)-(a.erstellt||0),grade:(a,b)=>(num(b.grade)||0)-(num(a.grade)||0),name:(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'de')};
+ L.sort(by[s]);$('#empty').hidden=cards.length>0;
+ $('#grid').innerHTML=L.map(c=>{const u=imgUrl(c,'front');return `<button class="tile" type="button" data-id="${esc(c.id)}"><div class="ph">${u?`<img src="${u}" alt="" loading="lazy">`:''}${num(c.grade)!=null?`<span class="g">${esc(String(c.grade).replace('.',','))}</span>`:''}</div><span class="n">${esc(c.name||'Unbekannte Karte')}</span><span class="s">${esc([c.set,c.jahr].filter(Boolean).join(' · '))}</span><span class="v">${eur(num(c.wert))}</span></button>`}).join('');
+ if(cards.length&&!L.length)$('#grid').innerHTML='<p class="center" style="grid-column:1/-1">Keine Karte passt zur Suche.</p>';}
+$('#chips').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;chip=b.dataset.c;renderChips();renderList();};
+$('#q').oninput=renderList;$('#sort').onchange=renderList;
+$('#grid').onclick=e=>{const t=e.target.closest('.tile');if(t)openDetail(t.dataset.id);};
+
+/* ---------- Detail ---------- */
+function links(d){const s=d.suchbegriff||[d.name,d.set,d.jahr,d.nummer].filter(Boolean).join(' ');if(!s)return '';const q=encodeURIComponent(s);
+ const out=[`<a class="btn" href="https://www.ebay.de/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">Verkaufte Angebote auf eBay</a>`];
+ const cm={'Pokémon':'Pokemon','One Piece':'OnePiece'}[d.kategorie];if(cm)out.push(`<a class="btn" href="https://www.cardmarket.com/de/${cm}/Products/Search?searchString=${q}" target="_blank" rel="noopener">Auf Cardmarket suchen</a>`);
+ return out.join('');}
+function openDetail(id){cur=cards.find(c=>c.id===id);if(!cur)return;delArm=false;$('#dDel').textContent='Löschen';$('#dDel').className='ghost';status('#dStatus','');
+ $('#dName').textContent=cur.name||'Unbekannte Karte';$('#dSub').textContent=[cur.kategorie,cur.hersteller,cur.set,cur.jahr,cur.nummer&&('#'+cur.nummer),cur.variante].filter(Boolean).join(' · ');
+ $('#dPics').innerHTML=['front','back'].map(s=>imgUrl(cur,s)).filter(Boolean).map((u,i)=>`<img src="${u}" alt="${i?'Rückseite':'Vorderseite'}">`).join('');
+ verdict($('#dGrade'),$('#dWert'),$('#dSpan'),cur);$('#dSrc').innerHTML=srcHtml(cur.quellen);$('#dLinks').innerHTML=links(cur);renderForm($('#dForm'),cur);view('detail');}
+$('#closeDetail').onclick=()=>{cur=null;view('list')};
+$('#dForm').oninput=()=>verdict($('#dGrade'),$('#dWert'),$('#dSpan'),readForm($('#dForm')));
+$('#dSave').onclick=async()=>{if(!cur)return;const b=$('#dSave');b.disabled=true;
+ try{cur={...cur,...readForm($('#dForm')),aktualisiert:Date.now()};await dbPut(cur);await reload();openDetail(cur.id);status('#dStatus','Gespeichert.');}
+ catch{status('#dStatus','Speichern hat nicht geklappt.',true);}finally{b.disabled=false;}};
+$('#dPrice').onclick=async()=>{if(!cur)return;if(!key()){status('#dStatus',errText(),true);return;}const b=$('#dPrice');b.disabled=true;
+ const d=readForm($('#dForm'));const live=ls.get('ks_live')!=='0';status('#dStatus',live?'Suche aktuelle Preise …':'Schätze den Wert neu …');
+ try{const p=await gem(PRICE,[{text:P_PRICE(d)+(live?'':'\nKeine Websuche verfügbar: schätze aus deinem Wissen.')}],{search:live});applyPrice(d,parseJSON(p.text));
+  renderForm($('#dForm'),d);verdict($('#dGrade'),$('#dWert'),$('#dSpan'),d);if(p.src.length){cur.quellen=p.src;$('#dSrc').innerHTML=srcHtml(p.src);}
+  status('#dStatus','Neue Schätzung eingetragen. Mit „Änderungen speichern“ übernehmen.');}
+ catch(e){status('#dStatus',errText(e),true);}finally{b.disabled=false;}};
+$('#dDel').onclick=async()=>{if(!cur)return;const b=$('#dDel');
+ if(!delArm){delArm=true;b.textContent='Wirklich löschen?';b.className='danger';status('#dStatus','Noch mal tippen, um die Karte samt Fotos zu löschen.');return;}
+ b.disabled=true;try{await dbDel(cur.id);cur=null;await reload();view('list');status('#listStatus','Karte gelöscht.');}
+ catch{status('#dStatus','Löschen hat nicht geklappt.',true);}finally{b.disabled=false;}};
+
+/* ---------- Sicherung ---------- */
+const toData=b=>b instanceof Blob?new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)}):Promise.resolve(null);
+$('#expBtn').onclick=async()=>{status('#bakStatus','Erstelle Sicherung …');
+ try{const out=[];for(const c of await dbAll()){out.push({...c,front:await toData(c.front),back:await toData(c.back)})}
+  const blob=new Blob([JSON.stringify({app:'kartensammlung',version:1,exportiert:new Date().toISOString(),karten:out})],{type:'application/json'});
+  const d=new Date(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`kartensammlung-sicherung-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.append(a);a.click();a.remove();
+  status('#bakStatus',`Sicherung mit ${out.length} Karten erstellt.`);}catch{status('#bakStatus','Sicherung hat nicht geklappt.',true)}};
+$('#impIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;status('#bakStatus','Lade Sicherung …');
+ try{const j=JSON.parse(await f.text());if(j?.app!=='kartensammlung'||!Array.isArray(j.karten))throw 0;let n=0;
+  for(const c of j.karten){if(!c?.id)continue;const fb=typeof c.front==='string'&&c.front.startsWith('data:image/')?await (await fetch(c.front)).blob():null;const bb=typeof c.back==='string'&&c.back.startsWith('data:image/')?await (await fetch(c.back)).blob():null;
+   const o={};FIELDS.forEach(([k])=>o[k]=c[k]??(NUMS.includes(k)?null:''));await dbPut({...o,id:String(c.id),quellen:Array.isArray(c.quellen)?c.quellen:[],front:fb,back:bb,erstellt:num(c.erstellt)||Date.now(),aktualisiert:Date.now()});n++;}
+  await reload();status('#bakStatus',`${n} Karten geladen.`);}catch{status('#bakStatus','Das ist keine gültige Sicherung dieser App.',true)}
+ e.target.value='';};
+
+renderChips();reload();
+navigator.storage?.persist?.().catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
