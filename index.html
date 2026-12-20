@@ -112,11 +112,11 @@ main{padding-bottom:80px}
 <header class="band top">
   <div class="wrap">
     <h1>Kartensammlung</h1>
-    <p>Vorder- und Rückseite fotografieren – die KI erkennt die Karte, schätzt Grading und Wert.</p>
+    <p>Vorder- und Rückseite fotografieren – die KI erkennt die Karte und sucht den Wert.</p>
     <div class="stats">
       <div class="stat"><b id="sCount">0</b><span>Karten</span></div>
       <div class="stat"><b id="sValue">0 €</b><span>Wert ca.</span></div>
-      <div class="stat"><b id="sGrade">–</b><span>Ø Grade</span></div>
+      <div class="stat"><b id="sGrade">0</b><span>Gegradet</span></div>
     </div>
     <div class="topbtns">
       <button class="big" id="scanBtn" type="button">＋ Karte scannen</button>
@@ -186,7 +186,7 @@ main{padding-bottom:80px}
         <div class="verdict"><div class="grade" id="rGrade">–</div><div class="worth"><b id="rWert">–</b><span id="rSpan"></span></div></div>
         <div class="mk" id="rMk"></div>
         <div class="form" id="rForm"></div>
-        <p class="note">Das Grade ist eine KI-Schätzung aus den Fotos, kein echtes Grading. Preise mit Quelle Cardmarket/TCGplayer sind echte Marktdaten, alle anderen nur Schätzungen.</p>
+        <p class="note">Eine Note wird nur bei offiziell gegradeten Karten (Slab) angezeigt. Preise mit Quelle Cardmarket/TCGplayer sind echte Marktdaten, alle anderen nur Schätzungen.</p>
         <div class="row" style="margin-top:14px"><button id="saveBtn" type="button" class="danger">In Sammlung speichern</button><button id="dropBtn" type="button" class="ghost">Verwerfen</button></div>
         <p class="status" id="saveStatus"></p>
       </div>
@@ -222,8 +222,8 @@ main{padding-bottom:80px}
           <option value="wertAuf">Preis: niedrig → hoch</option>
           <option value="name">Name: A → Z</option>
           <option value="nameAb">Name: Z → A</option>
-          <option value="grade">Grade: hoch → niedrig</option>
-          <option value="gradeAuf">Grade: niedrig → hoch</option>
+          <option value="grade">Slab-Note: hoch → niedrig</option>
+          <option value="gradeAuf">Slab-Note: niedrig → hoch</option>
           <option value="jahrNeu">Jahr: neu → alt</option>
           <option value="jahrAlt">Jahr: alt → neu</option>
           <option value="neu">Zuletzt hinzugefügt</option>
@@ -234,7 +234,7 @@ main{padding-bottom:80px}
       <div class="filt panel" id="filt" hidden>
         <label>Preis von (€)<input id="fMin" inputmode="decimal" placeholder="0"></label>
         <label>Preis bis (€)<input id="fMax" inputmode="decimal" placeholder="beliebig"></label>
-        <label>Grade ab<select id="fGrade"><option value="">alle</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+        <label>Slab-Note ab<select id="fGrade"><option value="">alle</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
         <label>Hersteller<select id="fHer"><option value="">alle</option></select></label>
         <label>Jahr<select id="fJahr"><option value="">alle</option></select></label>
         <label>Sicherheit<select id="fSich"><option value="">alle</option><option>hoch</option><option>mittel</option><option>niedrig</option></select></label>
@@ -263,23 +263,23 @@ const KATS=['Fußball','Sport (andere)','Pokémon','One Piece','TCG (andere)','S
 const CHIPS=[['alle','Alle'],['Fußball','Fußball'],['Pokémon','Pokémon'],['One Piece','One Piece'],['andere','Andere']];
 const FIELDS=[
  ['name','Karte / Spieler','text','wide'],['nameEn','Englischer Kartenname (für Preissuche)'],['kategorie','Kategorie','kat'],['hersteller','Hersteller'],['set','Set / Serie'],['jahr','Jahr'],['nummer','Kartennummer'],['variante','Variante / Parallel'],['sprache','Sprache'],
- ['slab','Offiziell gegradet (Slab)'],['grade','Grade (PSA 1–10)','num'],['gradeSpanne','Grade-Spanne'],['zentrierung','Zentrierung'],['ecken','Ecken (1–10)','num'],['kanten','Kanten (1–10)','num'],['oberflaeche','Oberfläche (1–10)','num'],['gradeNotiz','Notiz zum Zustand','area','wide'],
+ ['slab','Offiziell gegradet (Slab, z. B. PSA 8)'],['grade','Offizielle Note (nur bei Slab)','num'],
  ['wert','Wert ca. (€)','num'],['wertMin','Wert von (€)','num'],['wertMax','Wert bis (€)','num'],['sicherheit','Sicherheit','sich'],['preisQuelle','Preisquelle','text','wide'],['suchbegriff','Suchbegriff','text','wide'],['hinweise','Hinweise','area','wide']];
 const NUMS=FIELDS.filter(f=>f[2]==='num').map(f=>f[0]);
 const MODELS={vision:['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3-flash-preview','gemini-3.1-flash-lite','gemini-2.5-flash'],price:['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3-flash-preview','gemini-2.5-flash']};
 
-const P_SCAN=`Du bist Experte für Sammelkarten (Fußball- und andere Sportkarten wie Topps, Panini, Upper Deck; Pokémon; One Piece; andere Trading Card Games) und für Grading nach der PSA-Skala.
+const P_SCAN=`Du bist Experte für Sammelkarten (Fußball- und andere Sportkarten wie Topps, Panini, Upper Deck; Pokémon; One Piece; andere Trading Card Games) und für die Etiketten offizieller Grading-Firmen.
 Bild 1 ist die Vorderseite, Bild 2 die Rückseite derselben Karte (gibt es nur ein Bild, ist es die Vorderseite).
 1. Bestimme die Karte so genau wie möglich: Name (Spieler oder Charakter plus Kartentitel), bei Pokémon und One Piece zusätzlich nameEn = der offizielle englische Kartenname (z. B. "Charizard ex", "Monkey.D.Luffy"), Kategorie, Hersteller, Set/Serie, Jahr, Kartennummer GENAU wie aufgedruckt (z. B. "199/165", "SWSH050", "OP05-119", "ST01-012"), Variante (z. B. Parallel, Refractor, Holo, Reverse Holo, Alt Art, Special Illustration Rare, Manga Rare, SEC, SP, nummeriert /99, Rookie, Autogramm, Patch) und Sprache. Nutze die Rückseite für Nummer, Jahr und Copyright. Was du nicht sicher erkennst, lässt du leer oder kennzeichnest es mit "(vermutlich)".
-2. Steckt die Karte in einem Grading-Case (Slab) von PSA, BGS/Beckett, CGC, SGC o. Ä.: Lies das Etikett genau ab, übernimm die offizielle Note als grade, gradeSpanne = genau diese Note, slab = Firma + Note + Zertifikatsnummer (z. B. "PSA 8, Zert. 12345678"), und nutze das Etikett auch für Name, Jahr, Set und Nummer. Ecken/Kanten/Oberfläche dann nur grob, gradeNotiz "im Slab, offizielle Note".
-   Ohne Slab: slab leer lassen. Beurteile den Zustand nur nach dem, was auf den Fotos sichtbar ist: Zentrierung vorne und hinten (z. B. "vorne 55/45 LR, 60/40 OU; hinten 65/35"), Ecken, Kanten und Oberfläche je 1–10, daraus eine geschätzte PSA-Note (1–10, halbe Schritte) und eine realistische Spanne. Sei streng, im Zweifel niedriger. Erwähne Hülle/Toploader, Spiegelungen oder Unschärfe in gradeNotiz.
+2. Nur wenn die Karte in einem Grading-Case (Slab) von PSA, BGS/Beckett, CGC, SGC o. Ä. steckt: Lies das Etikett genau ab, grade = die offizielle Note, slab = Firma + Note + Zertifikatsnummer (z. B. "PSA 8, Zert. 12345678"), und nutze das Etikett auch für Name, Jahr, Set und Nummer.
+   Ohne Slab: slab leer und grade null. Schätze KEINEN Zustand und KEINE Note.
 3. Preis: Nenne wert, wertMin und wertMax in Euro NUR, wenn du den Marktpreis genau dieser Karte und Variante wirklich kennst. Sonst setze alle drei auf null und sicherheit auf "niedrig" – lieber kein Preis als ein erfundener. Bedenke: Manga Rares, Alt Arts, Special Illustration Rares, SEC und nummerierte Parallels kosten oft ein Vielfaches der Normalversion; gewöhnliche Promokarten meist nur wenige Euro.
 4. suchbegriff = der beste Suchbegriff, um genau diese Karte auf eBay oder Cardmarket zu finden (mit Nummer und Variante).
 Wenn keine Sammelkarte zu sehen ist, setze istKarte auf false.
 Antworte nur mit einem JSON-Objekt in genau dieser Form, Zahlen als Zahlen oder null, Texte auf Deutsch:
-{"istKarte":true,"name":"","nameEn":"","kategorie":"Fußball | Sport (andere) | Pokémon | One Piece | TCG (andere) | Sticker | Sonstiges","hersteller":"","set":"","jahr":"","nummer":"","variante":"","sprache":"","slab":"","zentrierung":"","ecken":8,"kanten":8,"oberflaeche":8,"grade":8,"gradeSpanne":"7–8","gradeNotiz":"","wert":null,"wertMin":null,"wertMax":null,"sicherheit":"niedrig","suchbegriff":"","hinweise":""}`;
-const P_PRICE=d=>`Du kennst Sammelkartenpreise auf dem deutschen/europäischen Markt (Cardmarket, verkaufte eBay.de-Angebote). Schätze den Preis dieser Karte in Euro im beschriebenen Zustand.
-Karte: ${JSON.stringify({name:d.name,nameEn:d.nameEn,kategorie:d.kategorie,hersteller:d.hersteller,set:d.set,jahr:d.jahr,nummer:d.nummer,variante:d.variante,sprache:d.sprache,slab:d.slab,grade:d.grade})}
+{"istKarte":true,"name":"","nameEn":"","kategorie":"Fußball | Sport (andere) | Pokémon | One Piece | TCG (andere) | Sticker | Sonstiges","hersteller":"","set":"","jahr":"","nummer":"","variante":"","sprache":"","slab":"","grade":null,"wert":null,"wertMin":null,"wertMax":null,"sicherheit":"niedrig","suchbegriff":"","hinweise":""}`;
+const P_PRICE=d=>`Du kennst Sammelkartenpreise auf dem deutschen/europäischen Markt (Cardmarket, verkaufte eBay.de-Angebote). Schätze den Preis dieser Karte in Euro (ungegradet, außer es ist ein Slab angegeben).
+Karte: ${JSON.stringify({name:d.name,nameEn:d.nameEn,kategorie:d.kategorie,hersteller:d.hersteller,set:d.set,jahr:d.jahr,nummer:d.nummer,variante:d.variante,sprache:d.sprache,slab:d.slab,grade:d.slab?d.grade:null})}
 Regeln: Nenne Zahlen NUR, wenn du den Preis genau dieser Karte und Variante wirklich kennst; sonst wert, wertMin und wertMax = null. Manga Rares, Alt Arts, Special Illustration Rares, SEC und nummerierte Parallels kosten oft ein Vielfaches; gewöhnliche Promos meist wenige Euro. Ist die Karte offiziell gegradet (slab), gilt der Preis für genau diese gegradete Karte.
 Antworte nur mit JSON: {"wert":null,"wertMin":null,"wertMax":null,"sicherheit":"hoch | mittel | niedrig","hinweise":"ein Satz, worauf die Schätzung beruht"}`;
 
@@ -289,9 +289,12 @@ let cards=[],front=null,back=null,draft=null,ctl=null,cur=null,chip='alle',delAr
 const dbp=new Promise((res,rej)=>{const r=indexedDB.open('kartensammlung',1);r.onupgradeneeded=()=>r.result.createObjectStore('karten',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 function store(mode,fn){return dbp.then(d=>new Promise((res,rej)=>{const t=d.transaction('karten',mode);const q=fn(t.objectStore('karten'));t.oncomplete=()=>res(q?.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}))}
 const dbAll=()=>store('readonly',s=>s.getAll());
-const dbPut=c=>store('readwrite',s=>s.put(c));
+const EST=['gradeSpanne','zentrierung','ecken','kanten','oberflaeche','gradeNotiz'];
+const SG=c=>c&&String(c.slab||'').trim()?num(c.grade):null;
+function noEst(c){const o={...c};EST.forEach(k=>delete o[k]);if(!String(o.slab||'').trim())o.grade=null;return o;}
+const dbPut=c=>store('readwrite',s=>s.put(noEst(c)));
 const dbDel=id=>store('readwrite',s=>s.delete(id));
-async function reload(){try{cards=await dbAll()||[];renderList();}catch{status('#listStatus','Speicher konnte nicht geöffnet werden.',true)}}
+async function reload(){try{cards=await dbAll()||[];for(const c of cards){if(EST.some(k=>k in c)||(c.grade!=null&&!String(c.slab||'').trim())){try{await dbPut(c)}catch{}}}cards=cards.map(noEst);renderList();}catch{status('#listStatus','Speicher konnte nicht geöffnet werden.',true)}}
 function imgUrl(c,side){const b=c[side];if(!(b instanceof Blob))return '';const k=c.id+side+(c.aktualisiert||0);if(!urls.has(k))urls.set(k,URL.createObjectURL(b));return urls.get(k);}
 
 /* ---------- Gemini ---------- */
@@ -342,7 +345,7 @@ function clean(r){const o={};FIELDS.forEach(([k])=>{o[k]=NUMS.includes(k)?num(r?
  if(!KATS.includes(o.kategorie)){const raw=String(r?.kategorie||'').toLowerCase();o.kategorie=KATS.find(x=>raw.includes(x.toLowerCase().split(' ')[0]))||'Sonstiges';}
  if(!['hoch','mittel','niedrig'].includes(o.sicherheit))o.sicherheit='mittel';return o;}
 function applyPrice(d,p){['wert','wertMin','wertMax'].forEach(k=>{d[k]=num(p?.[k])});if(['hoch','mittel','niedrig'].includes(p?.sicherheit))d.sicherheit=p.sicherheit;if(p?.hinweise)d.hinweise=String(p.hinweise);return d;}
-function verdict(g,w,s,d){g.innerHTML=d.grade!=null?`<div>${esc(String(d.grade).replace('.',','))}<small>${d.slab?esc(String(d.slab).split(/[ ,]/)[0]||'Slab'):'PSA ca.'}</small></div>`:'–';
+function verdict(g,w,s,d){const sg=SG(d);g.hidden=sg==null;g.innerHTML=sg!=null?`<div>${esc(String(sg).replace('.',','))}<small>${esc(String(d.slab).split(/[ ,]/)[0]||'Slab')}</small></div>`:'';
  w.textContent=d.wert==null?'Preis unbekannt':eur(d.wert);s.textContent=[(d.wertMin!=null&&d.wertMax!=null)?`Spanne ${eur(d.wertMin)} – ${eur(d.wertMax)}`:'',d.preisQuelle?d.preisQuelle:'',d.sicherheit?`Sicherheit: ${d.sicherheit}`:''].filter(Boolean).join(' · ');}
 const srcHtml=q=>q?.length?'<b>Preisquellen:</b>'+q.map(x=>`<a href="${/^https:\/\//.test(x.uri)?esc(x.uri):'#'}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(''):'';
 function status(sel,t,err){const e=$(sel);e.textContent=t;e.className='status'+(err?' err':'');}
@@ -422,7 +425,7 @@ $('#stopBtn').onclick=()=>ctl?.abort();
 
 $('#goBtn').onclick=async()=>{if(!front)return;if(!key()){status('#scanStatus',errText(),true);$('#needKey').hidden=false;return;}
  ctl=new AbortController();const sig=ctl.signal,go=$('#goBtn');go.disabled=true;$('#stopBtn').hidden=false;$('#result').hidden=true;
- const t0=Date.now();let phase='Erkenne die Karte und prüfe den Zustand';const tick=()=>{if($('#result').hidden&&!$('#stopBtn').hidden)status('#scanStatus',`${phase} … ${Math.round((Date.now()-t0)/1000)} s`)};tick();const iv=setInterval(tick,1000);
+ const t0=Date.now();let phase='Erkenne die Karte';const tick=()=>{if($('#result').hidden&&!$('#stopBtn').hidden)status('#scanStatus',`${phase} … ${Math.round((Date.now()-t0)/1000)} s`)};tick();const iv=setInterval(tick,1000);
  try{const parts=[{text:P_SCAN}];for(const b of [front,back].filter(Boolean))parts.push({inline_data:{mime_type:'image/jpeg',data:await blob64(b)}});
   const r=parseJSON((await gemVision(parts,sig)).text);
   if(r&&r.istKarte===false){status('#scanStatus','Auf den Fotos wurde keine Sammelkarte erkannt. Bitte noch mal fotografieren.',true);return;}
@@ -444,8 +447,8 @@ $('#saveBtn').onclick=async()=>{const b=$('#saveBtn');b.disabled=true;
  catch{status('#saveStatus','Speichern hat nicht geklappt. Ist der Speicher voll?',true);}finally{b.disabled=false;}};
 
 /* ---------- Liste ---------- */
-function stats(){const n=cards.length,sum=cards.reduce((a,c)=>a+(num(c.wert)||0),0),gs=cards.map(c=>num(c.grade)).filter(x=>x!=null);
- $('#sCount').textContent=n;$('#sValue').textContent=eur(sum);$('#sGrade').textContent=gs.length?(gs.reduce((a,b)=>a+b,0)/gs.length).toFixed(1).replace('.',','):'–';}
+function stats(){const n=cards.length,sum=cards.reduce((a,c)=>a+(num(c.wert)||0),0),gs=cards.map(SG).filter(x=>x!=null);
+ $('#sCount').textContent=n;$('#sValue').textContent=eur(sum);$('#sGrade').textContent=gs.length;}
 const renderChips=()=>{$('#chips').innerHTML=CHIPS.map(([k,l])=>`<button type="button" data-c="${k}" aria-pressed="${chip===k}">${l}</button>`).join('')};
 const FKEYS=['fMin','fMax','fGrade','fHer','fJahr','fSich'];
 function fillOpts(id,vals){const el=$('#'+id),cur=el.value;if(cur&&!vals.includes(cur))vals=[...vals,cur];el.innerHTML='<option value="">alle</option>'+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('');}
@@ -459,18 +462,18 @@ function renderList(){stats();const q=$('#q').value.trim().toLowerCase(),s=$('#s
  const fMin=num($('#fMin').value),fMax=num($('#fMax').value),fG=num($('#fGrade').value),fH=$('#fHer').value,fJ=$('#fJahr').value,fS=$('#fSich').value;
  if(fMin!=null)L=L.filter(c=>(num(c.wert)??0)>=fMin);
  if(fMax!=null)L=L.filter(c=>(num(c.wert)??0)<=fMax);
- if(fG!=null)L=L.filter(c=>(num(c.grade)??0)>=fG);
+ if(fG!=null)L=L.filter(c=>(SG(c)??0)>=fG);
  if(fH)L=L.filter(c=>String(c.hersteller||'').trim()===fH);
  if(fJ)L=L.filter(c=>String(jahrNum(c))===fJ);
  if(fS)L=L.filter(c=>c.sicherheit===fS);
  const active=[fMin,fMax,fG].some(v=>v!=null)||fH||fJ||fS;$('#filtBtn').toggleAttribute('data-on',!!active);$('#filtBtn').textContent=active?'Filter aktiv':'Filter';
- const nm=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'de',{sensitivity:'base'}),W=c=>num(c.wert),G=c=>num(c.grade);
+ const nm=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'de',{sensitivity:'base'}),W=c=>num(c.wert),G=SG;
  const last=(x,y,f)=>x==null&&y==null?0:x==null?1:y==null?-1:f(x,y);
  const by={wert:(a,b)=>last(W(a),W(b),(x,y)=>y-x),wertAuf:(a,b)=>last(W(a),W(b),(x,y)=>x-y),name:nm,nameAb:(a,b)=>nm(b,a),grade:(a,b)=>last(G(a),G(b),(x,y)=>y-x),gradeAuf:(a,b)=>last(G(a),G(b),(x,y)=>x-y),
   jahrNeu:(a,b)=>last(jahrNum(a),jahrNum(b),(x,y)=>y-x),jahrAlt:(a,b)=>last(jahrNum(a),jahrNum(b),(x,y)=>x-y),neu:(a,b)=>(b.erstellt||0)-(a.erstellt||0),alt:(a,b)=>(a.erstellt||0)-(b.erstellt||0)};
  L.sort((a,b)=>(by[s]||by.wert)(a,b)||nm(a,b));$('#empty').hidden=cards.length>0;
  $('#count').textContent=cards.length?(L.length===cards.length?`${L.length} Karten`:`${L.length} von ${cards.length} Karten`)+` · zusammen ${eur(L.reduce((a,c)=>a+(num(c.wert)||0),0))}`:'';
- $('#grid').innerHTML=L.map(c=>{const u=imgUrl(c,'front');return `<button class="tile" type="button" data-id="${esc(c.id)}"><div class="ph">${u?`<img src="${u}" alt="" loading="lazy">`:''}${num(c.grade)!=null?`<span class="g">${esc(String(c.grade).replace('.',','))}</span>`:''}</div><span class="n">${esc(c.name||'Unbekannte Karte')}</span><span class="s">${esc([c.set,c.jahr].filter(Boolean).join(' · '))}</span><span class="v">${eur(num(c.wert))}</span></button>`}).join('');
+ $('#grid').innerHTML=L.map(c=>{const u=imgUrl(c,'front');return `<button class="tile" type="button" data-id="${esc(c.id)}"><div class="ph">${u?`<img src="${u}" alt="" loading="lazy">`:''}${SG(c)!=null?`<span class="g">${esc(String(SG(c)).replace('.',','))}</span>`:''}</div><span class="n">${esc(c.name||'Unbekannte Karte')}</span><span class="s">${esc([c.set,c.jahr].filter(Boolean).join(' · '))}</span><span class="v">${eur(num(c.wert))}</span></button>`}).join('');
  if(cards.length&&!L.length)$('#grid').innerHTML='<p class="center" style="grid-column:1/-1">Keine Karte passt zur Suche.</p>';}
 $('#chips').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;chip=b.dataset.c;renderChips();renderList();saveView();};
 $('#q').oninput=renderList;$('#sort').onchange=()=>{renderList();saveView()};
