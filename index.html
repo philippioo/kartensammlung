@@ -363,7 +363,7 @@ function cmOpts(card,lang){const cm=card?.pricing?.cardmarket;if(!cm)return [];c
  return out;}
 async function pokemon(d){
  const names=[...new Set([d.nameEn,d.name].map(x=>String(x||'').replace(/\(vermutlich\)/gi,'').trim()).filter(Boolean))];
- const langs=/jap/i.test(d.sprache||'')?['ja','en']:['en'];const no=normNo(d.nummer);let hits=[];
+ if(/kore|chin/i.test(d.sprache||''))return [];const langs=/jap/i.test(d.sprache||'')?['ja']:['en'];const no=normNo(d.nummer);let hits=[];
  for(const lang of langs)for(const n of names){if(hits.length)break;
   for(const q of [n,n.split(/\s+(?:ex|EX|GX|V|VMAX|VSTAR)\b/)[0]]){let L=[];try{L=await jget(`https://api.tcgdex.net/v2/${lang}/cards?name=${encodeURIComponent(q)}`)}catch{}
    if(!Array.isArray(L)||!L.length)continue;let m=no?L.filter(c=>normNo(c.localId)===no):[];if(!m.length&&L.length<=8)m=L;if(m.length){const ex=!!no&&m.every(c=>normNo(c.localId)===no);hits=m.slice(0,8).map(c=>({...c,lang,ex}));break;}}}
